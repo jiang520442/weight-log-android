@@ -189,14 +189,13 @@ app/src/main/
 
 ```bat
 cd 锐胖胖（安卓）
-- `local.properties`：`sdk.dir=<你的 Android SDK 路径>`（本机 SDK 位置，已在 `.gitignore` 忽略，不入库；Android Studio 首次打开会自动生成）。
-gradlew.bat assembleDebug
+set JAVA_HOME=C://path//to//jdk-21/ngradlew.bat assembleDebug
 ```
 
 产物：`app\build\outputs\apk\debug\app-debug.apk`（约 9.4MB，已用 debug 证书签名，可直接 `adb install` 或拷到手机安装）。
 
 - 正式版：`gradlew.bat assembleRelease`，产物未签名，需要自行配置 signingConfigs 或对 APK 签名后才能安装。
-- **Android Studio**：直接 `File → Open` 打开 `锐胖胖（安卓）` 文件夹，等 Gradle Sync 完成后点 Run 即可；若提示 JDK 不匹配，检查 `gradle.properties` 的 `org.gradle.java.home` 与 `local.properties` 的 SDK 路径。
+- **Android Studio**：直接 `File → Open` 打开 `锐胖胖（安卓）` 文件夹，等 Gradle Sync 完成后点 Run 即可；若提示 JDK 不匹配，在 Android Studio 的 Settings → Build, Execution, Deployment → Build Tools → Gradle → Gradle JDK 选择 JDK 21（或 17），`local.properties` 的 SDK 路径由 Studio 自动管理。
 
 ---
 
