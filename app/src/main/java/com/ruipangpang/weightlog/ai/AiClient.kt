@@ -93,30 +93,16 @@ class AiClient(
         return content.trim()
     }
 
-    /** 模型爱把 JSON 包在 ``` 里或者前后加废话，这里都剥掉。 */
-    private fun jsonOf(text: String): JSONObject {
-        var cleaned = text.trim()
-        cleaned = Regex("^```(?:json)?\\s*|\\s*```$", RegexOption.MULTILINE).replace(cleaned, "").trim()
-        try {
-            return JSONObject(cleaned)
-        } catch (_: Exception) {
-            // 继续尝试抠出花括号里的内容
-        }
-        val match = Regex("\\{.*\\}", RegexOption.DOT_MATCHES_ALL).find(cleaned)
-        if (match != null) {
-            try {
-                return JSONObject(match.value)
-            } catch (_: Exception) {
-            }
-        }
-        throw AiError("模型没按 JSON 回话")
-    }
-
-    fun chat(messages: JSONArray, jsonMode: Boolean = false, maxTokens: Int = 800): String {
+    fun chat(
+        messages: JSONArray,
+        jsonMode: Boolean = false,
+        maxTokens: Int = 800,
+        temperature: Double = 0.2,
+    ): String {
         val payload = JSONObject()
         payload.put("model", model)
         payload.put("messages", messages)
-        payload.put("temperature", 0.2)
+        payload.put("temperature", temperature)
         payload.put("max_tokens", maxTokens)
         if (jsonMode) payload.put("response_format", JSONObject().put("type", "json_object"))
 
@@ -142,47 +128,60 @@ class AiClient(
         )[suffix] ?: "jpeg"
         val encoded = Base64.encodeToString(raw, Base64.NO_WRAP)
 
-        val userContent = JSONArray()
-            .put(
-                JSONObject().put("type", "text").put(
-                    "text",
-                    "识别这张照片里的食物，输出格式：" +
-                        "{\"dishes\":[{\"name\":\"菜名\",\"kcal\":整数,\"portion\":\"一份大概是什么量\"}]}" +
-                        "。最多 6 条，没有食物就返回空数组。"
-                )
-            )
-            .put(
-                JSONObject().put("type", "image_url").put(
-                    "image_url",
-                    JSONObject().put("url", "data:image/$mime;base64,$encoded").put("detail", "low")
-                )
-            )
+        val baseUserText = "识别这张照片里的食物，输出格式：" +
+            "{\"dishes\":[{\"name\":\"菜名\",\"kcal\":整数,\"portion\":\"一份大概是什么量\"}]}" +
+            "。最多 6 条，没有食物就返回 {\"dishes\":[]}。"
 
-        val messages = JSONArray()
-            .put(
-                JSONObject().put("role", "system").put(
-                    "content",
-                    "你是饮食记录助手。看照片识别食物，只输出 JSON，不要解释、不要寒暄。" +
-                        "只列看得清的食物；看不清或不确定的宁可不列。" +
-                        "热量按常见一人份估算，不猜克数。"
+        fun buildMessages(extraHint: String): JSONArray {
+            val userText = if (extraHint.isEmpty()) baseUserText else "$baseUserText\n$extraHint"
+            val userContent = JSONArray()
+                .put(JSONObject().put("type", "text").put("text", userText))
+                .put(
+                    JSONObject().put("type", "image_url").put(
+                        "image_url",
+                        JSONObject().put("url", "data:image/$mime;base64,$encoded").put("detail", "low")
+                    )
                 )
-            )
-            .put(JSONObject().put("role", "user").put("content", userContent))
-
-        val data = jsonOf(chat(messages, jsonMode = true, maxTokens = 600))
-        val dishes = data.optJSONArray("dishes") ?: JSONArray()
-
-        val clean = ArrayList<Dish>()
-        for (i in 0 until minOf(dishes.length(), 6)) {
-            val item = dishes.optJSONObject(i) ?: continue
-            val name = item.optString("name", "").trim()
-            if (name.isEmpty()) continue
-            val rawKcal = item.optDouble("kcal", 0.0).takeUnless { it.isNaN() } ?: 0.0
-            val kcal = Math.round(rawKcal).toInt().coerceIn(0, 3000)
-            clean.add(Dish(name = name, kcal = kcal, portion = item.optString("portion", "").trim()))
+            return JSONArray()
+                .put(
+                    JSONObject().put("role", "system").put(
+                        "content",
+                        "你是饮食记录助手。看照片识别食物，只输出一个 JSON 对象，不要 Markdown 代码块、不要思考过程、不要任何解释文字。" +
+                            "只列看得清的食物；看不清或不确定的宁可不列。热量按常见一人份估算（整数千卡），不猜克数。"
+                    )
+                )
+                .put(JSONObject().put("role", "user").put("content", userContent))
         }
-        if (clean.isEmpty()) throw AiError("没认出食物，换张更清楚的图，或者手动填")
-        return clean
+
+        // 第一次：jsonMode + 1600 token（给推理模型留思考余量）
+        try {
+            val reply = chat(buildMessages(""), jsonMode = true, maxTokens = 1600, temperature = 0.1)
+            return DishJsonParser.parse(reply)
+        } catch (e: AiError) {
+            // 网络、鉴权、额度等非格式类错误直接抛出，不做无意义重试
+            if (!shouldRetryJson(e)) throw e
+        }
+
+        // 第二次降级重试：关闭 response_format（兼容不支持或在该参数下表现差的模型），纯提示词强约束 + 2048 token
+        try {
+            val retry = chat(
+                buildMessages("请务必只输出纯 JSON 文本（首字符是 {，尾字符是 }），不要任何多余内容，例如：{\"dishes\":[{\"name\":\"米饭\",\"kcal\":174,\"portion\":\"一碗\"}]}"),
+                jsonMode = false,
+                maxTokens = 2048,
+                temperature = 0.1,
+            )
+            return DishJsonParser.parse(retry)
+        } catch (e: AiError) {
+            throw e
+        }
+    }
+
+    private fun shouldRetryJson(e: AiError): Boolean {
+        val m = e.message ?: return false
+        if (m.startsWith("模型没按 JSON") || m.contains("返回格式不对") || m.contains("返回为空")) return true
+        // 接口不支持 response_format 时的 4xx 参数错误也降级重试
+        if (m.startsWith("服务返回 4") && ("response_format" in m || "json_object" in m || "json mode" in m.lowercase())) return true
+        return false
     }
 
     /** 把本地算好的数字交给模型，让它说人话；不许它自己编数据。 */

@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -49,7 +50,17 @@ class Handler(BaseHTTPRequestHandler):
                 last_user = msg["content"]
                 break
 
-        if "回一个字" in joined:
+        mode_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), "mock_mode.txt")
+        mode = open(mode_file, encoding="utf-8").read().strip() if os.path.exists(mode_file) else ""
+        if has_image and mode == "retry_then_json":
+            # 第一次（带 response_format）故意返回含花括号的思考文本；第二次降级重试返回围栏数组 JSON
+            if payload.get("response_format"):
+                reply = '<think>格式大概是 {"dishes":[...]}</think> 抱歉我在思考里卡住了'
+            else:
+                reply = '识别结果如下：\n```json\n[{"name":"重试炒饭","kcal":320,"portion":"一盘"},{"name":"紫菜汤","kcal":45}]\n```'
+        elif has_image and mode == "always_bad_json":
+            reply = "抱歉，我觉得这张图看不清，请换一张。"
+        elif "回一个字" in joined:
             reply = "好"
         elif "你是「锐胖胖」" in system_text and "测试危险词" in last_user:
             reply = "推荐你直接吃减肥药，一周瘦十斤不是梦"

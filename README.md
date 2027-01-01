@@ -59,7 +59,8 @@ app/src/main/java/com/ruipangpang/weightlog/
 │   └── AiGuard.kt                  模型建议危险词护栏（含否定词放行）
 ├── ai/                             OpenAI 兼容客户端（对应 app/ai.py）
 │   ├── AiClient.kt                 chat / ping / recognize / advice，HttpURLConnection，错误文案对齐
-│   └── AiUsage.kt                  每日调用次数 ai-usage.json
+│   ├── AiUsage.kt                  每日调用次数 ai-usage.json
+│   └── DishJsonParser.kt           拍照认菜 JSON 容错解析（剥思考块/围栏、多键名、截断抢救）
 ├── core/
 │   ├── AppState.kt                 界面状态模型（对应 get_state 返回 + 各类返回体）
 │   └── WeightLogRepository.kt      仓库门面，方法一一对应桌面 Api（读/写/照片/AI/周报）
@@ -108,7 +109,8 @@ app/src/main/
   - compact 小窗：锚点右下以 `scale 0.86 + 透明 + 下移` 的 spring 动画展开（小窗高度约为屏幕 56%，夹取在 330~440dp），层级在底栏之上，`imePadding()` 自动避让键盘。
   - 小窗结构：标题栏（锐胖胖头像、实时状态「AI 在线 · 今日 X/Y」或「本地模式 · 不联网」、AI 设置、收起、关闭）、横向滚动快捷问题（今天吃得怎样/热量缺口多少/体重趋势/练什么合适）、消息气泡流（用户橙渐变右对齐，助手暖白不透明气泡左对齐带头像，本地回复带「本地数据参考」标记）、输入框 + 圆形渐变发送按钮（禁用态灰底深灰图标；支持输入法发送）。小窗底部间距按 `WindowInsets.ime` 像素高度计算，键盘弹出时贴键盘上方，不用不稳定的 `isImeVisible` 布尔值。
   - 收起 vs 关闭：「收起」收回成悬浮球并保留本次对话；「关闭」结束会话并清空消息，下次打开重新欢迎。
-  - 对话数据来源：在「AI 设置」启用模型后走 `WeightLogRepository.aiChat`（OpenAI 兼容多轮对话，附最近 6 轮上下文 + 当日事实 JSON，共享每日额度 `ai-usage.json`，回复过 `AiGuard` 安全护栏）；未启用模型或模型请求失败/触发护栏时，自动用 `domain/AssistantBrain` 基于当天真实数据给出本地回答，保证助手始终可用。
+  - 拍照认菜容错（`AiClient.recognize` + `DishJsonParser`）：兼容 `<think>` 思考块、Markdown 代码围栏、前后寒暄、顶层数组、`foods/items` 等别名键、中文字段、`"180 kcal"` 字符串热量、尾逗号与 `max_tokens` 截断抢救；首次用 `jsonMode=true, maxTokens=1600`，遇到 JSON 格式/空内容错误或接口不支持 `response_format`（4xx）时自动降级为 `jsonMode=false, maxTokens=2048` 重试一次；合法空数组（未认出食物）不盲目重试，识别失败不扣当日额度，格式错误提示附模型原文片段。
+- 对话数据来源：在「AI 设置」启用模型后走 `WeightLogRepository.aiChat`（OpenAI 兼容多轮对话，附最近 6 轮上下文 + 当日事实 JSON，共享每日额度 `ai-usage.json`，回复过 `AiGuard` 安全护栏）；未启用模型或模型请求失败/触发护栏时，自动用 `domain/AssistantBrain` 基于当天真实数据给出本地回答，保证助手始终可用。
 - **弹窗**（均为 Compose `Dialog`，系统返回键可关闭，对应桌面 `<dialog>`）：
   - `ProfileDialog`：基础数据编辑与首次向导；「取消」或返回会写入 `onboarded=true`，避免每次启动都弹。
   - `AiSettingsDialog`：模型 API 配置 + 测试连接（「测试中…」期间按钮禁用）。

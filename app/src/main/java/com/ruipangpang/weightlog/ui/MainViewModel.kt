@@ -135,8 +135,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         statusJob?.cancel()
         if (text.isNotEmpty()) {
             val seq = ++statusSeq
+            val holdMs = if (text.startsWith("模型") || text.contains("失败") || text.contains("没认出") || text.contains("连不上")) 4500L else 2800L
             statusJob = viewModelScope.launch {
-                delay(2800)
+                delay(holdMs)
                 if (seq == statusSeq) statusText = ""
             }
         }
