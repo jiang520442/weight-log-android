@@ -181,8 +181,8 @@ app/src/main/
 - `app/build.gradle.kts`：namespace / applicationId `com.ruipangpang.weightlog`，`versionCode 1` / `versionName "1.0.0"`；`buildFeatures.compose = true`；`composeOptions.kotlinCompilerExtensionVersion = "1.5.14"`；release 不混淆（`isMinifyEnabled = false`）。
 - `gradle.properties`：
   - `android.overridePathCheck=true` —— 工程位于中文目录 `锐胖胖（安卓）`，AGP 默认会拒绝非 ASCII 路径，必须打开；
-  - `org.gradle.java.home=C:/Users/LENOVO/.jdks/jbr-21.0.11` —— 本机 Android Studio 的 JBR 25 不被 Gradle 8.7 支持，固定用本机 JDK 21。换机器时改成新机器的 JDK 17/21，或删掉这一行让 Android Studio 用内置 JDK。
-- `local.properties`：`sdk.dir=C\:\\Users\\LENOVO\\AppData\\Local\\Android\\Sdk`（本机 SDK 位置，已在 `.gitignore` 忽略，不入库；Android Studio 首次打开也会自动生成）。
+  - 默认**不写死本机 JDK 路径**，方便跨机器直接打开。若 Android Studio 默认 JBR 版本过新不被 Gradle 8.7 支持，可在用户级 `~/.gradle/gradle.properties`（不入库）中配置 `org.gradle.java.home=<你的 JDK17/21 路径>`，或在 Android Studio 的 Gradle JDK 设置里选择 JDK 21。
+- `local.properties`：`sdk.dir=<你的 Android SDK 路径>`（本机 SDK 位置，已在 `.gitignore` 忽略，不入库；Android Studio 首次打开会自动生成）。
 - `gradle/wrapper/`：从本机已验证可用的工程复制，`gradle-wrapper.properties` 指向 Gradle 8.7（`mirrors.cloud.tencent.com`，本机缓存已命中）。
 
 ### 构建（命令行）
