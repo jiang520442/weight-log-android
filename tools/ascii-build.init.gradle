@@ -1,0 +1,10 @@
+// 在中文路径下跑 JVM 单元测试时，Gradle 8.7 写给测试 worker 的类路径参数文件会因编码错位
+// 导致 ClassNotFoundException（assembleDebug 不受影响）。
+// 用法：在工程根目录执行
+//   gradlew -I tools/ascii-build.init.gradle testDebugUnitTest
+// 仅把构建输出临时放到 ASCII 的临时目录，不动工程自身的 build 目录。
+def asciiRoot = System.getenv("RPP_ASCII_BUILD_DIR") ?: (System.getProperty("java.io.tmpdir") + "/ruipangpang-android-test-build")
+
+gradle.beforeProject { p ->
+    p.layout.buildDirectory.set(new File(asciiRoot, p == p.rootProject ? "root" : p.name))
+}

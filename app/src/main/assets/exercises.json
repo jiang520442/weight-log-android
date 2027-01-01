@@ -1,0 +1,61 @@
+{
+  "_版本": 2,
+  "_说明": "训练动作库。type=strength 记组/次/重量，type=cardio 记时间。met 取自 2011 版 Compendium of Physical Activities（Ainsworth 等）；有氧的 acsm 表示用哪条 ACSM 方程算（walk 走 / run 跑），填了就在你输入速度和坡度时按方程算，不填或没填速度就用 met 折算。想加动作照着写一行；自己加的动作不会因为版本号升级被覆盖（同名的会按新版本走）。",
+  "胸": [
+    { "name": "平板杠铃卧推", "type": "strength", "met": 6.0 },
+    { "name": "上斜杠铃卧推", "type": "strength", "met": 6.0 },
+    { "name": "平板哑铃卧推", "type": "strength", "met": 5.0 },
+    { "name": "上斜哑铃卧推", "type": "strength", "met": 5.0 },
+    { "name": "哑铃飞鸟（平板）", "type": "strength", "met": 3.5 },
+    { "name": "哑铃飞鸟（上斜）", "type": "strength", "met": 3.5 },
+    { "name": "蝴蝶机夹胸", "type": "strength", "met": 3.5 },
+    { "name": "龙门架绳索夹胸", "type": "strength", "met": 3.5 },
+    { "name": "坐姿器械推胸", "type": "strength", "met": 3.5 },
+    { "name": "双杠臂屈伸", "type": "strength", "met": 5.0 },
+    { "name": "下斜卧推", "type": "strength", "met": 5.0 },
+    { "name": "俯卧撑", "type": "strength", "met": 3.8 }
+  ],
+  "背": [
+    { "name": "引体向上（宽握）", "type": "strength", "met": 5.0 },
+    { "name": "引体向上（窄握）", "type": "strength", "met": 5.0 },
+    { "name": "引体向上（反握）", "type": "strength", "met": 5.0 },
+    { "name": "高位下拉（宽握）", "type": "strength", "met": 3.5 },
+    { "name": "高位下拉（对握）", "type": "strength", "met": 3.5 },
+    { "name": "杠铃俯身划船", "type": "strength", "met": 6.0 },
+    { "name": "哑铃单臂划船", "type": "strength", "met": 5.0 },
+    { "name": "坐姿绳索划船", "type": "strength", "met": 3.5 },
+    { "name": "T 杠划船", "type": "strength", "met": 5.0 },
+    { "name": "直臂下压", "type": "strength", "met": 3.5 },
+    { "name": "硬拉", "type": "strength", "met": 6.0 },
+    { "name": "罗马尼亚硬拉", "type": "strength", "met": 6.0 },
+    { "name": "山羊挺身", "type": "strength", "met": 3.5 },
+    { "name": "面拉（背）", "type": "strength", "met": 3.5 }
+  ],
+  "肩": [
+    { "name": "坐姿杠铃推举", "type": "strength", "met": 6.0 },
+    { "name": "哑铃肩推", "type": "strength", "met": 5.0 },
+    { "name": "阿诺德推举", "type": "strength", "met": 5.0 },
+    { "name": "哑铃侧平举", "type": "strength", "met": 3.5 },
+    { "name": "绳索侧平举", "type": "strength", "met": 3.5 },
+    { "name": "哑铃前平举", "type": "strength", "met": 3.5 },
+    { "name": "俯身哑铃飞鸟（后束）", "type": "strength", "met": 3.5 },
+    { "name": "反向蝴蝶机（后束）", "type": "strength", "met": 3.5 },
+    { "name": "面拉（后束）", "type": "strength", "met": 3.5 },
+    { "name": "杠铃耸肩（斜方）", "type": "strength", "met": 3.5 }
+  ],
+  "有氧": [
+    { "name": "跑步机快走", "type": "cardio", "metrics": ["minutes", "speed", "incline"], "met": 3.5, "acsm": "walk" },
+    { "name": "跑步机慢跑", "type": "cardio", "metrics": ["minutes", "speed", "incline"], "met": 8.3, "acsm": "run" },
+    { "name": "爬坡走", "type": "cardio", "metrics": ["minutes", "speed", "incline"], "met": 5.3, "acsm": "walk" },
+    { "name": "椭圆机", "type": "cardio", "metrics": ["minutes", "speed"], "met": 5.0 },
+    { "name": "划船机", "type": "cardio", "metrics": ["minutes", "speed"], "met": 7.0 },
+    { "name": "动感单车", "type": "cardio", "metrics": ["minutes"], "met": 6.8 },
+    { "name": "室内单车", "type": "cardio", "metrics": ["minutes"], "met": 6.8 },
+    { "name": "登山机（爬楼机）", "type": "cardio", "metrics": ["minutes", "speed"], "met": 9.0 },
+    { "name": "跳绳", "type": "cardio", "metrics": ["minutes"], "met": 11.0 },
+    { "name": "战绳", "type": "cardio", "metrics": ["minutes"], "met": 7.5 },
+    { "name": "波比跳 / 开合跳 HIIT", "type": "cardio", "metrics": ["minutes"], "met": 8.0 },
+    { "name": "游泳", "type": "cardio", "metrics": ["minutes"], "met": 6.0 },
+    { "name": "爬楼梯 / 登台阶", "type": "cardio", "metrics": ["minutes"], "met": 8.0 }
+  ]
+}
