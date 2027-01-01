@@ -1,5 +1,7 @@
 # 锐胖胖（安卓版）
 
+仓库：<https://github.com/jiang520442/weight-log-android>（桌面版仓库为 `weight-log`，两者独立维护）
+
 桌面版「锐胖胖（weight-log）」的独立安卓实现。原生 Kotlin + Jetpack Compose，单 Activity、单 `:app` 模块，**不依赖桌面版、不依赖 WebView**，构建产物是可直接安装的 APK。
 
 除「打开数据文件夹」这类桌面专有概念外，桌面版的全部可见功能都按同一套口径实现：热量公式、建议规则、周报文案、AI 提示词与护栏、照片上限与缩略图、JSON 存档结构全部对齐（存档 JSON 可与桌面版互拷）。
