@@ -1,6 +1,9 @@
 package com.ruipangpang.weightlog.ui.dialogs
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -79,11 +82,16 @@ private fun AppDialog(
             contentAlignment = Alignment.Center,
         ) {
             val maxHeight = (LocalConfiguration.current.screenHeightDp * 0.86f).dp
+            val cardShape = RoundedCornerShape(26.dp)
             Surface(
-                modifier = Modifier.fillMaxWidth().widthIn(max = maxWidth).heightIn(max = maxHeight),
-                shape = RoundedCornerShape(12.dp),
-                color = AppColors.Card,
-                border = androidx.compose.foundation.BorderStroke(1.dp, AppColors.Line),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = maxWidth)
+                    .heightIn(max = maxHeight)
+                    .shadow(16.dp, cardShape, clip = false, ambientColor = AppColors.GlassShadow, spotColor = AppColors.GlassShadow),
+                shape = cardShape,
+                color = androidx.compose.ui.graphics.Color(0xFCFFFFFF),
+                border = androidx.compose.foundation.BorderStroke(1.dp, AppColors.HighlightBorder),
             ) {
                 Column(
                     modifier = Modifier.verticalScroll(rememberScrollState()).padding(20.dp),
@@ -96,13 +104,22 @@ private fun AppDialog(
 
 @Composable
 private fun DialogTitle(text: String) {
-    Text(
-        text = text,
-        fontSize = 16.sp,
-        fontWeight = FontWeight.Medium,
-        color = AppColors.Text,
-        modifier = Modifier.padding(bottom = 14.dp),
-    )
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 16.dp)) {
+        Box(
+            modifier = Modifier
+                .width(4.dp)
+                .height(20.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(AppColors.Primary)
+        )
+        Spacer(Modifier.width(10.dp))
+        Text(
+            text = text,
+            fontSize = 18.sp,
+            fontWeight = FontWeight.Bold,
+            color = AppColors.Text,
+        )
+    }
 }
 
 @Composable

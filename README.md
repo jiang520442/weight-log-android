@@ -66,9 +66,11 @@ app/src/main/java/com/ruipangpang/weightlog/
 └── ui/
     ├── MainViewModel.kt            状态机（对应 web/app.js 的事件与渲染编排）
     ├── AppRoot.kt                  根 Composable：加载中 → 主界面 + 弹窗叠加
-    ├── HomeScreen.kt               顶栏 + 六张卡片 + 内联编辑
-    ├── theme/Theme.kt              配色（取自桌面 style.css）、Typography、Material3 主题
-    ├── components/Common.kt        紧凑输入框/按钮/下拉、卡片、标签、data URL 图片解码
+    ├── HomeScreen.kt               毛玻璃底栏容器 + 四个主 Tab（首页/饮食/训练/我的）+ 日期条 + 内联编辑
+    ├── theme/Theme.kt              集中色彩令牌（暖白 + 活力橙 #FF7A1A、玻璃色/高光边/柔影）与渐变配方
+    ├── components/Common.kt        PageBackdrop 暖白渐变柔焦底、GlassCard/SectionCard、135° 渐变按钮、输入框、图标
+    ├── components/GlassBottomBar.kt 酷安式灵动毛玻璃底栏（弹簧胶囊滑块 + 图标/标题/实时状态小字）
+    ├── components/FloatingAssistant.kt 「锐胖胖」可拖拽悬浮球（松手吸边）+ compact 聊天小窗
     ├── components/WeightLineChart.kt  自绘体重折线图
     └── dialogs/AppDialogs.kt       五个弹窗（基础数据、AI 设置、上传确认、识别结果、看大图）
 ```
@@ -94,14 +96,19 @@ app/src/main/
 
 - **唯一入口**：`.MainActivity`（`android:exported="true"`，`MAIN` + `LAUNCHER`）。`onCreate` 设置浅色状态栏/导航栏配色后 `setContent { WeightLogTheme { AppRoot(MainViewModel) } }`。
 - **启动流程**：`MainViewModel.init` 在 IO 线程构造 `WeightLogRepository`（读存档、配置、食物库、动作库）并取状态 → `AppRoot` 显示加载指示器 → 进入 `HomeScreen`；若 `profile.firstRun`（未走过向导且起始体重为 0）自动弹出 `ProfileDialog`。
-- **主界面（HomeScreen，单页纵向滚动，最大宽度 720dp 居中，手机单列）**，从上到下与桌面版一致：
-  1. 顶栏：Logo +「锐胖胖」+「基础数据 / AI 设置」；状态提示；日期按钮 + 睡前体重输入 +「保存」。
-  2. 近 30 天体重（折线图 + 提示文案）。
-  3. 今天 / 本周（大号体重 + 8 行汇总 + 估算声明）。
-  4. 饮食：四段餐次选择、食物搜索联想、份数、添加、放纵餐、上传照片、照片条、手填、饮食列表（点击就地编辑）。
-  5. 训练：部位四选一、动作输入联想、力量/有氧参数、添加、训练列表（点击就地编辑）。
-  6. 训练记录（近 14 天 · 本周 N 练）。
-  7. 建议：让 AI 说说 / 本周小结、周报框（可再点「让 AI 点评这份小结」）、AI 建议框、本地建议列表。
+- **视觉风格（feature/ui 分支重构）**：白色为主 + 活力橙（`#FF7A1A`）强调的「酷安式灵动 + 清新毛玻璃」。`PageBackdrop` 用暖白五段渐变铺底并绘制三团柔焦橙金色光斑作为毛玻璃折射底；卡片统一用 `GlassCard`（半透明白 `GlassMedium`、1dp 白色高光描边 `HighlightBorder`、24dp 圆角、暖橙低透明投影）；主按钮是 135° 橙色渐变（`#FF9A3D → #FF6A00`），带按压回弹缩放（spring 0.68 / 0.96x）；图标全部为 `res/drawable/` 下单色矢量图标，运行时由 `tint` 着色。
+- **顶栏与日期条**：品牌 Logo +「锐胖胖」+ 累计记录徽章 + AI 设置快捷图标；下方是共享日期切换条（前一天/后一天箭头、点日期弹系统 `DatePickerDialog`、非今天时出现「回今天」）。轻提示状态以悬浮胶囊浮在底栏上方显示，不再挤压布局。
+- **底部毛玻璃导航（GlassBottomBar）**：悬浮胶囊条，半透明白玻璃（`GlassStrong`）+ 1dp 高光白边，内含 4 个 Tab；选中项背后有弹簧滑动的浅橙胶囊（spring 阻尼 0.76），每项都有图标、标题与实时状态小字：
+  - 首页：显示今日体重或「未称重」；内容包含今日体重主卡（大读数、摄入/消耗/缺口三磁贴、快速记体重、7 日均/距起点/距目标、记饮食与记训练快捷入口）、近 30 天体重曲线、今日建议预览与「本周小结 / 让 AI 说说 / 问助手」。
+  - 饮食：显示已摄入 kcal 或餐数；内容包含今日摄入进度条卡、记一餐（餐次、食物搜索联想、份数、添加、放纵餐、上传照片、照片缩略图、手填）、今日饮食列表（就地编辑/删除）。
+  - 训练：显示今日记录数或本周次数；内容包含运动消耗/力量/有氧磁贴、训练录入（部位、动作联想、力量或有氧参数、就地编辑/删除）、近 14 天训练记录。
+  - 我的：显示 AI 启用状态（启用时图标右上角带橙点）；内容包含基础数据摘要（修改）、AI 与「锐胖胖」助手配置卡（AI 设置、找锐胖胖聊聊）、周报与建议（让 AI 说说、本周小结、AI 点评、完整本地建议）、关于。
+- **「锐胖胖」AI 助手（FloatingAssistant）**：
+  - 悬浮球入口：橙色渐变圆球 + 星火图标 + 状态圆点（绿=模型已启用，黄=本地模式），默认可拖离；拖动与点击已分离（轻点打开、拖动超过阈值只拖拽，松手弹簧吸附到较近一侧屏幕边缘）。
+  - compact 小窗：锚点右下以 `scale 0.86 + 透明 + 下移` 的 spring 动画展开（小窗高度约为屏幕 56%，夹取在 330~440dp），层级在底栏之上，`imePadding()` 自动避让键盘。
+  - 小窗结构：标题栏（锐胖胖头像、实时状态「AI 在线 · 今日 X/Y」或「本地模式 · 不联网」、AI 设置、收起、关闭）、横向滚动快捷问题（今天吃得怎样/热量缺口多少/体重趋势/练什么合适）、消息气泡流（用户橙渐变右对齐，助手浅灰左对齐带头像，本地回复带「本地数据参考」标记）、输入框 + 圆形渐变发送按钮（支持输入法发送）。
+  - 收起 vs 关闭：「收起」收回成悬浮球并保留本次对话；「关闭」结束会话并清空消息，下次打开重新欢迎。
+  - 对话数据来源：在「AI 设置」启用模型后走 `WeightLogRepository.aiChat`（OpenAI 兼容多轮对话，附最近 6 轮上下文 + 当日事实 JSON，共享每日额度 `ai-usage.json`，回复过 `AiGuard` 安全护栏）；未启用模型或模型请求失败/触发护栏时，自动用 `domain/AssistantBrain` 基于当天真实数据给出本地回答，保证助手始终可用。
 - **弹窗**（均为 Compose `Dialog`，系统返回键可关闭，对应桌面 `<dialog>`）：
   - `ProfileDialog`：基础数据编辑与首次向导；「取消」或返回会写入 `onboarded=true`，避免每次启动都弹。
   - `AiSettingsDialog`：模型 API 配置 + 测试连接（「测试中…」期间按钮禁用）。
@@ -137,7 +144,7 @@ app/src/main/
 | `assets/foods.json` | 71 条常见食物；首次启动复制到 `files/data/foods.json`，之后读本地那份（可改） |
 | `assets/exercises.json` | 49 个动作（胸 12 / 背 14 / 肩 10 / 有氧 13）；含 `met`、`type`、`acsm`、`metrics`；首次启动复制到 `files/data/exercises.json` |
 | `res/values/strings.xml` | 应用名「锐胖胖」（界面文案较多且有动态模板，统一为中文单语，直接写在 Compose 代码中） |
-| `res/values/colors.xml` / `values-v27/` | 与 `web/style.css` 一致的主题色（底 `#F6F6F3`、主色 `#185FA5`、警示 `#A8452D`、正向 `#1D6B4F` 等） |
+| `res/values/colors.xml` / `values-v27/` | 窗口启动底色与主题色（暖白 `#FFF8F2`、活力橙 `#FF7A1A` 等；组件级令牌集中在 `Theme.kt`） |
 | `res/values/themes.xml`、`values-v27/themes.xml` | 平台 Material Light NoActionBar 主题、状态栏/导航栏浅色与深色图标 |
 | `res/drawable-*/ic_launcher_foreground.png`、`mipmap-*/ic_launcher*.png` | 由仓库 `assets/logo-original.png` 生成（自适应图标 + 各密度传统图标） |
 | `res/drawable-nodpi/logo.png` | 顶栏 28dp 品牌图标（来自 `web/logo.png`） |
@@ -217,7 +224,7 @@ files/data/ai-usage.json     当日模型调用次数
 
 ## 九、单元测试与验证
 
-JVM 单元测试 32 项（`app/src/test/java/.../DomainLogicTest.kt`、`StorageConfigTest.kt`），覆盖：
+JVM 单元测试 33 项（`app/src/test/java/.../DomainLogicTest.kt`、`StorageConfigTest.kt`），覆盖：
 
 - 热量：MET 折算、ACSM 走/跑公式、力量时长（含缺次数/缺组数边界）、三类运动合并拆分、BMR 男女差、TDEE、缺口、当前体重回退链、7 日均重窗口与最近记录排序；
 - 建议：样本不足短路、掉太快/这周在涨/体重没动/节奏正好、缺口太大/吃超了/没记饮食/放纵餐、放纵餐周次数超标、训练中断、体重断记、目标提示；
@@ -226,7 +233,7 @@ JVM 单元测试 32 项（`app/src/test/java/.../DomainLogicTest.kt`、`StorageC
 - 文本与格式化：`%g`、Python 风格 `%.0f/%.1f/%+.1f`（含 2074.5 银行家舍入）、训练标签、餐次时间、周起点、日期文案；
 - 存档/配置：桌面格式 JSON 解析与往返、缺字段默认值、只读不建空记录、`getDay` 排序、每日备份与 30 天清理、坏文件隔离 + 备份恢复、中文键配置容错、AI 段落回写保留其他字段、非法配置回退默认值。
 
-最近一次运行结果：**32/32 通过**。
+最近一次运行结果：**33/33 通过**。
 
 **中文路径运行测试的注意点**：本工程目录含中文，Gradle 8.7 在 Windows 下给测试 worker 生成的类路径参数文件会因编码错位导致 `ClassNotFoundException`（只影响 `testDebugUnitTest`，`assembleDebug` 不受影响）。用仓库自带 init 脚本把测试构建目录临时放到 ASCII 临时目录即可：
 
@@ -240,7 +247,7 @@ gradlew.bat -I tools\ascii-build.init.gradle testDebugUnitTest
 
 - `gradlew.bat --offline assembleDebug` 成功，APK：`app/build/outputs/apk/debug/app-debug.apk`（9,435,725 字节，约 9.4MB）。
 - `aapt2 dump badging`：包名 `com.ruipangpang.weightlog`，label「锐胖胖」，`sdkVersion 26`，`targetSdkVersion 34`，仅 `android.permission.INTERNET`（另有一条系统自动生成的 `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`，属于 androidx 的常规声明），launchable-activity 为 `com.ruipangpang.weightlog.MainActivity`。
-- 单元测试 32/32 通过、0 失败。
+- 单元测试 33/33 通过、0 失败。
 - 在 Android 17（API 37，x86_64，1080×2400，420dpi）模拟器上安装并跑通全部主要路径（详见「十、运行时检查记录」）。
 
 ---

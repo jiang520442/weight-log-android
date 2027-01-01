@@ -9,6 +9,8 @@ import com.ruipangpang.weightlog.data.Meal
 import com.ruipangpang.weightlog.data.Profile
 import com.ruipangpang.weightlog.domain.Advice
 import com.ruipangpang.weightlog.domain.AiGuard
+import com.ruipangpang.weightlog.domain.AssistantBrain
+import com.ruipangpang.weightlog.domain.AssistantSnapshot
 import com.ruipangpang.weightlog.domain.Calorie
 import com.ruipangpang.weightlog.domain.Weekly
 import com.ruipangpang.weightlog.domain.exerciseLabel
@@ -422,5 +424,35 @@ class DomainLogicTest {
         assertEquals(LocalDate.parse("2026-11-23"), weekStartOf(LocalDate.parse("2026-11-28")))
         assertEquals("11月28日 周六", formatDay("2026-11-28"))
         assertEquals("11/28", shortDate("2026-11-28"))
+    }
+
+    @Test
+    fun assistantBrainAnswersByTopicWithRealNumbers() {
+        val snapshot = AssistantSnapshot(
+            date = "2027-01-01",
+            weightKg = 87.0,
+            weekAvgKg = 87.2,
+            startWeightKg = 90.0,
+            targetWeightKg = 75.0,
+            intakeKcal = 1200.0,
+            tdeeKcal = 2200.0,
+            deficitKcal = 1000.0,
+            exerciseKcal = 180.0,
+            strengthMinutes = 40.0,
+            cardioMinutes = 0.0,
+            mealCount = 2,
+            exerciseCount = 3,
+            isCheatDay = false,
+            weekWorkoutCount = 2,
+            adviceCount = 1,
+        )
+        assertTrue(AssistantBrain.reply("今天热量缺口多少", snapshot).contains("1000"))
+        assertTrue(AssistantBrain.reply("今天吃得怎样", snapshot).contains("1200"))
+        assertTrue(AssistantBrain.reply("体重趋势怎么样", snapshot).contains("87.0"))
+        assertTrue(AssistantBrain.reply("练什么合适", snapshot).contains("本周累计 2 练"))
+        // 安全护栏：不推荐药物或极端节食
+        val allAnswers = listOf("吃多少", "怎么瘦", "练什么", "喝水", "睡眠", "放纵餐", "随便聊聊")
+            .joinToString("\n") { AssistantBrain.reply(it, snapshot) }
+        assertTrue(AiGuard.guardAdvice(allAnswers).first)
     }
 }

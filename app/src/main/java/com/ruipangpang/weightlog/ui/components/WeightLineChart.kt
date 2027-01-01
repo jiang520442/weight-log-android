@@ -33,10 +33,11 @@ fun WeightLineChart(
     values: List<Double>,
     modifier: Modifier = Modifier,
 ) {
-    val tickColor = AppColors.Muted.toArgb()
+    val tickColor = AppColors.TextMuted.toArgb()
     val gridColor = AppColors.Grid
-    val lineColor = AppColors.Accent
-    val fillColor = AppColors.Accent.copy(alpha = 0.07f)
+    val lineColor = AppColors.Primary
+    val fillTop = AppColors.Primary.copy(alpha = 0.22f)
+    val fillBottom = AppColors.Primary.copy(alpha = 0.01f)
 
     Canvas(modifier = modifier) {
         val paint = Paint().apply {
@@ -123,20 +124,29 @@ fun WeightLineChart(
             }
             areaPath.lineTo(xAt(n - 1), topPad + plotH)
             areaPath.close()
-            drawPath(areaPath, color = fillColor)
+            drawPath(
+                path = areaPath,
+                brush = androidx.compose.ui.graphics.Brush.verticalGradient(
+                    colors = listOf(fillTop, fillBottom),
+                    startY = topPad,
+                    endY = topPad + plotH,
+                ),
+            )
             drawPath(
                 path = linePath,
                 color = lineColor,
-                style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
+                style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
             )
         }
 
-        // 数据点：超过 20 个就不画圆点，和桌面端一致
+        // 数据点：超过 20 个就不画圆点，和桌面端一致；最后一个点带白心高亮
         if (n <= 20) {
             for (i in 0 until n) {
-                drawCircle(color = lineColor, radius = 2.dp.toPx(), center = Offset(xAt(i), yAt(i)))
+                drawCircle(color = lineColor, radius = 2.5.dp.toPx(), center = Offset(xAt(i), yAt(i)))
             }
         }
+        drawCircle(color = androidx.compose.ui.graphics.Color.White, radius = 4.5.dp.toPx(), center = Offset(xAt(n - 1), yAt(n - 1)))
+        drawCircle(color = lineColor, radius = 4.5.dp.toPx(), center = Offset(xAt(n - 1), yAt(n - 1)), style = Stroke(width = 2.dp.toPx()))
     }
 }
 

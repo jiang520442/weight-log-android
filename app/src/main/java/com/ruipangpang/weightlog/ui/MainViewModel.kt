@@ -5,6 +5,7 @@ import android.content.ContentResolver
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
@@ -41,6 +42,16 @@ data class AiBox(
 )
 
 enum class UploadChoice { Once, Always, Cancel }
+
+enum class ChatRole { User, Assistant }
+
+data class ChatMessage(
+    val id: Long,
+    val role: ChatRole,
+    val text: String,
+    val isLocal: Boolean = false,
+    val note: String = "",
+)
 
 /**
  * 界面状态机：对应桌面版 web/app.js 里的交互逻辑（渲染 + 事件处理）。
@@ -89,14 +100,25 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     var weeklyAiRunning by mutableStateOf(false)
         private set
 
+    // 「锐胖胖」AI 助手悬浮窗
+    var assistantVisible by mutableStateOf(false)
+        private set
+    val chatMessages = mutableStateListOf<ChatMessage>()
+    var chatSending by mutableStateOf(false)
+        private set
+    var assistantUnread by mutableStateOf(0)
+        private set
+    private var chatSeq = 0L
+
     private var statusJob: Job? = null
     private var statusSeq = 0
 
     init {
         viewModelScope.launch {
+            val initialDay = currentDay
             val loaded = withContext(Dispatchers.IO) {
                 val r = WeightLogRepository(application)
-                Triple(r, r.getState(currentDay), r.aiStatus())
+                Triple(r, r.getState(initialDay), r.aiStatus())
             }
             repo = loaded.first
             app = loaded.second
@@ -296,10 +318,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun pickPhotos(uris: List<Uri>) {
         if (uris.isEmpty()) return
         val r = repo ?: return
+        val day = currentDay
         viewModelScope.launch {
             val sources = withContext(Dispatchers.IO) { buildSources(uris) }
             val outcome = withContext(Dispatchers.IO) {
-                runCatching { r.importPhotos(currentDay, sources) }.getOrNull()
+                runCatching { r.importPhotos(day, sources) }.getOrNull()
             }
             if (outcome == null) {
                 setStatus("导入照片失败")
@@ -345,10 +368,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun recognize(photo: ImportedPhoto) {
         val r = repo ?: return
+        val day = currentDay
         viewModelScope.launch {
             setStatus("正在识别…")
             val result = withContext(Dispatchers.IO) {
-                runCatching { r.aiRecognize(photo.path, currentDay) }.getOrNull()
+                runCatching { r.aiRecognize(photo.path, day) }.getOrNull()
             }
             if (result == null) {
                 setStatus("识别失败，请稍后再试")
@@ -366,13 +390,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun addDishes(selected: List<Pair<Dish, Double>>, mealType: String) {
         dishDialog = null
         val r = repo ?: return
+        val day = currentDay
         viewModelScope.launch {
             val outcome = withContext(Dispatchers.IO) {
                 var last: AppState? = null
                 var added = 0
                 for ((dish, multiply) in selected) {
                     last = runCatching {
-                        r.addMeal(dish.name, Math.round(dish.kcal * multiply).toDouble(), currentDay, mealType)
+                        r.addMeal(dish.name, Math.round(dish.kcal * multiply).toDouble(), day, mealType)
                     }.getOrNull()
                     if (last != null) added += 1
                 }
@@ -410,6 +435,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun requestAiAdvice() {
         val r = repo ?: return
+        val day = currentDay
         viewModelScope.launch {
             val info = aiInfo ?: withContext(Dispatchers.IO) { r.aiStatus() }.also { aiInfo = it }
             if (!info.enabled) {
@@ -418,7 +444,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
             setStatus("正在生成…")
             val result = withContext(Dispatchers.IO) {
-                runCatching { r.aiAdvice(currentDay) }.getOrNull()
+                runCatching { r.aiAdvice(day) }.getOrNull()
             }
             if (result == null) {
                 aiAdviceBox = AiBox(false, "请求失败。上面的本地建议照旧可用。")
@@ -433,10 +459,70 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    // ── 「锐胖胖」助手会话 ──
+
+    fun openAssistant() {
+        assistantVisible = true
+        assistantUnread = 0
+        if (chatMessages.isEmpty()) {
+            val r = repo
+            val day = currentDay
+            viewModelScope.launch {
+                val welcome = withContext(Dispatchers.IO) {
+                    runCatching { r?.assistantWelcome(day) }.getOrNull()
+                } ?: "嗨，我是锐胖胖，你的减脂小搭子～想聊体重、饮食还是训练？"
+                chatMessages.add(ChatMessage(++chatSeq, ChatRole.Assistant, welcome, isLocal = true))
+            }
+        }
+    }
+
+    /** 收起：收回成悬浮球，保留本次对话记录。 */
+    fun collapseAssistant() {
+        assistantVisible = false
+    }
+
+    /** 关闭：结束本次会话并清空消息，下次打开重新开始。 */
+    fun closeAssistant() {
+        assistantVisible = false
+        assistantUnread = 0
+        chatMessages.clear()
+        chatSending = false
+    }
+
+    fun sendChat(raw: String) {
+        val text = raw.trim()
+        if (text.isEmpty() || chatSending) return
+        val r = repo ?: return
+        val history = chatMessages
+            .filter { it.role == ChatRole.User || it.text.isNotBlank() }
+            .map { (if (it.role == ChatRole.User) "user" else "assistant") to it.text }
+        chatMessages.add(ChatMessage(++chatSeq, ChatRole.User, text))
+        chatSending = true
+        val day = currentDay
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching { r.aiChat(text, history, day) }.getOrNull()
+            }
+            chatSending = false
+            if (result == null) {
+                chatMessages.add(ChatMessage(++chatSeq, ChatRole.Assistant, "网络开小差了，稍后再问问我吧。本地建议可以在「我的」页查看。", isLocal = true))
+            } else {
+                val note = if (!result.ok && result.message.isNotEmpty()) "模型没连上（${result.message}），先用本地数据回答你" else ""
+                chatMessages.add(
+                    ChatMessage(++chatSeq, ChatRole.Assistant, result.text, isLocal = result.isLocal, note = note)
+                )
+                val info = aiInfo
+                if (info != null && !result.isLocal) aiInfo = info.copy(usedToday = result.usedToday)
+            }
+            if (!assistantVisible) assistantUnread += 1
+        }
+    }
+
     fun requestWeekly() {
         val r = repo ?: return
+        val day = currentDay
         viewModelScope.launch {
-            val summary = withContext(Dispatchers.IO) { r.weeklySummary(currentDay) }
+            val summary = withContext(Dispatchers.IO) { r.weeklySummary(day) }
             weeklyLines = summary.lines
             weeklyAi = null
             weeklyAiRunning = false
@@ -446,10 +532,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun requestAiWeekly() {
         if (weeklyAiRunning) return
         val r = repo ?: return
+        val day = currentDay
         weeklyAiRunning = true
         viewModelScope.launch {
             val result = withContext(Dispatchers.IO) {
-                runCatching { r.aiWeekly(currentDay) }.getOrNull()
+                runCatching { r.aiWeekly(day) }.getOrNull()
             }
             weeklyAiRunning = false
             if (result == null) {

@@ -150,6 +150,16 @@ data class AiReviewResult(
     val dailyLimit: Int = 0,
 )
 
+/** 「锐胖胖」助手的一条回复：isLocal=true 表示由本地数据直接回答，未调用模型。 */
+data class AiChatResult(
+    val ok: Boolean,
+    val text: String = "",
+    val message: String = "",
+    val isLocal: Boolean = false,
+    val usedToday: Int = 0,
+    val dailyLimit: Int = 0,
+)
+
 /** 用户从系统选图器拿到的照片：扩展名 + 打开输入流的方法（由 ViewModel 用 ContentResolver 构造）。 */
 data class PhotoSource(
     val ext: String,

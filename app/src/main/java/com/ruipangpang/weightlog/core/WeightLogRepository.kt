@@ -20,6 +20,8 @@ import com.ruipangpang.weightlog.data.JsonStore
 import com.ruipangpang.weightlog.data.Meal
 import com.ruipangpang.weightlog.data.saveAiSection
 import com.ruipangpang.weightlog.domain.Advice
+import com.ruipangpang.weightlog.domain.AssistantBrain
+import com.ruipangpang.weightlog.domain.AssistantSnapshot
 import com.ruipangpang.weightlog.domain.Calorie
 import com.ruipangpang.weightlog.domain.AiGuard
 import com.ruipangpang.weightlog.domain.Weekly
@@ -703,6 +705,116 @@ class WeightLogRepository(context: Context) {
             AiReviewResult(
                 ok = false,
                 message = e.message ?: "",
+                usedToday = usage.usedToday(),
+                dailyLimit = config.aiDailyLimit,
+            )
+        }
+    }
+
+    // ── 「锐胖胖」AI 助手 ──
+
+    private fun assistantSnapshot(date: String): AssistantSnapshot {
+        val today = parseDateOrNull(date) ?: LocalDate.now()
+        val record = JsonStore.getDay(data, date)
+        val weight = Calorie.currentWeight(data, today)
+        val breakdown = Calorie.exerciseBreakdown(record, weight, config, libraryIndex)
+        val tdeeValue = Calorie.tdee(data, record, config, weight, libraryIndex)
+        val intakeValue = Calorie.intake(record)
+        val weekStart = weekStartOf(today)
+        val weekWorkout = data.days.count { d ->
+            val dt = parseDateOrNull(d.date)
+            dt != null && !dt.isBefore(weekStart) && !dt.isAfter(today) && d.exercises.isNotEmpty()
+        }
+        val localAdvice = Advice.build(data, record, config, libraryIndex, today)
+        return AssistantSnapshot(
+            date = date,
+            weightKg = record.weightKg.takeIf { it.isTruthyWeight() },
+            weekAvgKg = Calorie.averageWeight(data, 7, today),
+            startWeightKg = data.profile.startWeightKg,
+            targetWeightKg = data.profile.targetWeightKg,
+            intakeKcal = intakeValue,
+            tdeeKcal = tdeeValue,
+            deficitKcal = if (intakeValue > 0) tdeeValue - intakeValue else null,
+            exerciseKcal = breakdown.kcal,
+            strengthMinutes = breakdown.strengthMinutes,
+            cardioMinutes = breakdown.cardioMinutes,
+            mealCount = record.meals.size,
+            exerciseCount = record.exercises.size,
+            isCheatDay = record.isCheatDay,
+            weekWorkoutCount = weekWorkout,
+            adviceCount = localAdvice.size,
+        )
+    }
+
+    fun assistantWelcome(day: String? = null): String {
+        val date = day ?: LocalDate.now().toString()
+        return AssistantBrain.welcome(assistantSnapshot(date), config.aiEnabled)
+    }
+
+    /**
+     * 与「锐胖胖」对话：启用模型时走 OpenAI 兼容接口（共享每日额度 + 护栏），
+     * 未启用模型时直接用本地真实数据回答；模型临时失败时也回退到本地数据回答。
+     */
+    @Synchronized
+    fun aiChat(question: String, history: List<Pair<String, String>>, day: String? = null): AiChatResult {
+        val date = day ?: LocalDate.now().toString()
+        val snapshot = assistantSnapshot(date)
+        val fallback = { AssistantBrain.reply(question, snapshot) }
+
+        val c = try {
+            client()
+        } catch (e: AiError) {
+            return AiChatResult(ok = true, text = fallback(), isLocal = true, usedToday = usage.usedToday(), dailyLimit = config.aiDailyLimit)
+        }
+
+        return try {
+            usage.ensureAvailable()
+            val facts = factsForAdvice(JsonStore.getDay(data, date), parseDateOrNull(date) ?: LocalDate.now())
+            val messages = JSONArray()
+                .put(
+                    JSONObject().put("role", "system").put(
+                        "content",
+                        "你是「锐胖胖」，用户的减脂陪伴助手，语气亲切、像朋友聊天，回答简洁（100~160 字以内）。" +
+                            "只能依据用户给的数据说话，不许编造数据。禁止医疗诊断、禁止建议每日摄入低于基础代谢、" +
+                            "禁止推荐减肥药/泻药/利尿剂等任何药物或极端节食方法。结合用户当前数据自然回答即可，不必每次复述全部数字。" +
+                            "\n用户当前数据（JSON）：" + facts.toString()
+                    )
+                )
+            val recent = history.takeLast(6)
+            for ((role, content) in recent) {
+                if (role == "user" || role == "assistant") {
+                    messages.put(JSONObject().put("role", role).put("content", content.take(600)))
+                }
+            }
+            messages.put(JSONObject().put("role", "user").put("content", question))
+
+            val text = c.chat(messages, maxTokens = 420).trim().ifEmpty { throw AiError("模型返回了空内容") }
+            usage.charge()
+            val (allowed, reason) = AiGuard.guardAdvice(text)
+            if (!allowed) {
+                AiChatResult(
+                    ok = true,
+                    text = fallback(),
+                    message = reason,
+                    isLocal = true,
+                    usedToday = usage.usedToday(),
+                    dailyLimit = config.aiDailyLimit,
+                )
+            } else {
+                AiChatResult(
+                    ok = true,
+                    text = text,
+                    isLocal = false,
+                    usedToday = usage.usedToday(),
+                    dailyLimit = config.aiDailyLimit,
+                )
+            }
+        } catch (e: AiError) {
+            AiChatResult(
+                ok = false,
+                text = fallback(),
+                message = e.message ?: "请求失败",
+                isLocal = true,
                 usedToday = usage.usedToday(),
                 dailyLimit = config.aiDailyLimit,
             )

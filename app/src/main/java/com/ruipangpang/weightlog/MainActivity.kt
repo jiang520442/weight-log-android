@@ -13,9 +13,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // 保持桌面版那种浅色底 + 深色状态栏图标
-        window.statusBarColor = 0xFFF6F6F3.toInt()
-        window.navigationBarColor = 0xFFF6F6F3.toInt()
+        // 暖白铺底 + 深色状态栏图标，与毛玻璃首页一致
+        window.statusBarColor = 0xFFFFF8F2.toInt()
+        window.navigationBarColor = 0xFFFFF8F2.toInt()
         val controller = WindowCompat.getInsetsController(window, window.decorView)
         controller.isAppearanceLightStatusBars = true
         controller.isAppearanceLightNavigationBars = true
