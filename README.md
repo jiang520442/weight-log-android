@@ -189,7 +189,7 @@ app/src/main/
 
 ```bat
 cd 锐胖胖（安卓）
-set JAVA_HOME=C:\Users\LENOVO\.jdks\jbr-21.0.11
+- `local.properties`：`sdk.dir=<你的 Android SDK 路径>`（本机 SDK 位置，已在 `.gitignore` 忽略，不入库；Android Studio 首次打开会自动生成）。
 gradlew.bat assembleDebug
 ```
 
