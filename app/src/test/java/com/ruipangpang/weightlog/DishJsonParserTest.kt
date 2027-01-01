@@ -2,6 +2,7 @@ package com.ruipangpang.weightlog
 
 import com.ruipangpang.weightlog.ai.AiError
 import com.ruipangpang.weightlog.ai.DishJsonParser
+import com.ruipangpang.weightlog.ai.AiClient
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -113,5 +114,16 @@ class DishJsonParserTest {
             assertTrue(e.message!!.startsWith("模型没按 JSON 回话"))
             assertTrue(e.message!!.contains("抱歉"))
         }
+    }
+
+    @Test
+    fun chatPayloadIncludesThinkingDisabledWhenRequested() {
+        val client = AiClient("https://api.deepseek.com", "deepseek-flash", "dummy", 30)
+        val msgs = org.json.JSONArray().put(org.json.JSONObject().put("role", "user").put("content", "hi"))
+        val withOff = client.buildChatPayload(msgs, jsonMode = true, maxTokens = 1200, temperature = 0.1, disableThinking = true)
+        assertEquals("disabled", withOff.getJSONObject("thinking").getString("type"))
+        assertEquals("json_object", withOff.getJSONObject("response_format").getString("type"))
+        val normal = client.buildChatPayload(msgs, jsonMode = true, maxTokens = 1200, temperature = 0.1, disableThinking = false)
+        assertTrue(!normal.has("thinking"))
     }
 }

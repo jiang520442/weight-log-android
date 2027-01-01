@@ -792,7 +792,11 @@ class WeightLogRepository(context: Context) {
             }
             messages.put(JSONObject().put("role", "user").put("content", question))
 
-            val text = c.chat(messages, maxTokens = 420).trim().ifEmpty { throw AiError("模型返回了空内容") }
+            val text = c.chat(
+                messages,
+                maxTokens = 600,
+                disableThinking = config.aiBaseUrl.contains("deepseek", ignoreCase = true),
+            ).trim().ifEmpty { throw AiError("模型返回了空内容") }
             usage.charge()
             val (allowed, reason) = AiGuard.guardAdvice(text)
             if (!allowed) {

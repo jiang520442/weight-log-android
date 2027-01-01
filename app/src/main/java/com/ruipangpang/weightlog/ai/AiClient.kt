@@ -93,26 +93,45 @@ class AiClient(
         return content.trim()
     }
 
-    fun chat(
+    /** 构建请求体（纯函数，便于单测核对参数）。disableThinking=true 时显式关闭思考模式。 */
+    fun buildChatPayload(
         messages: JSONArray,
-        jsonMode: Boolean = false,
-        maxTokens: Int = 800,
-        temperature: Double = 0.2,
-    ): String {
+        jsonMode: Boolean,
+        maxTokens: Int,
+        temperature: Double,
+        disableThinking: Boolean,
+    ): JSONObject {
         val payload = JSONObject()
         payload.put("model", model)
         payload.put("messages", messages)
         payload.put("temperature", temperature)
         payload.put("max_tokens", maxTokens)
         if (jsonMode) payload.put("response_format", JSONObject().put("type", "json_object"))
+        if (disableThinking) payload.put("thinking", JSONObject().put("type", "disabled"))
+        return payload
+    }
 
+    private fun isDeepSeekProvider(): Boolean =
+        baseUrl.contains("deepseek", ignoreCase = true)
+
+    fun chat(
+        messages: JSONArray,
+        jsonMode: Boolean = false,
+        maxTokens: Int = 800,
+        temperature: Double = 0.2,
+        disableThinking: Boolean = false,
+    ): String {
+        // 只有显式要求关闭思考，或服务本身明确兼容时才加 thinking 字段，避免部分第三方接口报未知参数
+        val useNoThinking = disableThinking
+        val payload = buildChatPayload(messages, jsonMode, maxTokens, temperature, useNoThinking)
         val response = post(endpoint(), payload)
         return contentOf(response)
     }
 
     fun ping(): String = chat(
         JSONArray().put(JSONObject().put("role", "user").put("content", "回一个字：好")),
-        maxTokens = 8,
+        maxTokens = 16,
+        disableThinking = isDeepSeekProvider(),
     )
 
     /** 认菜。返回 [{name, kcal, portion}]，只认看得清的，不猜份量克数。 */
@@ -155,7 +174,7 @@ class AiClient(
 
         // 第一次：jsonMode + 1600 token（给推理模型留思考余量）
         try {
-            val reply = chat(buildMessages(""), jsonMode = true, maxTokens = 1600, temperature = 0.1)
+            val reply = chat(buildMessages(""), jsonMode = true, maxTokens = 1200, temperature = 0.1, disableThinking = isDeepSeekProvider())
             return DishJsonParser.parse(reply)
         } catch (e: AiError) {
             // 网络、鉴权、额度等非格式类错误直接抛出，不做无意义重试
@@ -167,8 +186,9 @@ class AiClient(
             val retry = chat(
                 buildMessages("请务必只输出纯 JSON 文本（首字符是 {，尾字符是 }），不要任何多余内容，例如：{\"dishes\":[{\"name\":\"米饭\",\"kcal\":174,\"portion\":\"一碗\"}]}"),
                 jsonMode = false,
-                maxTokens = 2048,
+                maxTokens = 1600,
                 temperature = 0.1,
+                disableThinking = isDeepSeekProvider(),
             )
             return DishJsonParser.parse(retry)
         } catch (e: AiError) {
@@ -206,6 +226,6 @@ class AiClient(
                         "\n请给建议。"
                 )
             )
-        return chat(messages, maxTokens = 600)
+        return chat(messages, maxTokens = 800, disableThinking = isDeepSeekProvider())
     }
 }
