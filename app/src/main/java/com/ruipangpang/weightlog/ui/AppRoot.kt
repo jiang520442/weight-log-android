@@ -51,8 +51,8 @@ fun AppRoot(vm: MainViewModel) {
                 testResult = vm.aiTestResult,
                 onTest = { vm.testAi() },
                 onCancel = { vm.closeAi() },
-                onSave = { base, model, key, enabled, limit, policy ->
-                    vm.saveAiSettings(base, model, key, enabled, limit, policy)
+                onSave = { base, model, key, enabled, limit, policy, deepThinking ->
+                    vm.saveAiSettings(base, model, key, enabled, limit, policy, deepThinking)
                 },
             )
         }

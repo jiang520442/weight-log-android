@@ -329,6 +329,7 @@ private fun CompactChatPanel(
                         Text(
                             text = when {
                                 vm.chatSending -> "正在思考…"
+                                aiEnabled && vm.aiInfo?.deepThinking == true -> "深度思考 · 今日 ${vm.aiInfo?.usedToday ?: 0}/${vm.aiInfo?.dailyLimit ?: 20}"
                                 aiEnabled -> "AI 在线 · 今日 ${vm.aiInfo?.usedToday ?: 0}/${vm.aiInfo?.dailyLimit ?: 20}"
                                 else -> "本地模式 · 不联网"
                             },
@@ -371,6 +372,23 @@ private fun CompactChatPanel(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 8.dp, bottom = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
+                val deepOn = vm.aiInfo?.deepThinking == true
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(if (deepOn) AppColors.Primary else Color(0xFFFFF3E8))
+                        .border(1.dp, if (deepOn) AppColors.Primary else AppColors.PrimarySoft, RoundedCornerShape(50))
+                        .clickable(enabled = !vm.chatSending && aiEnabled) { vm.setDeepThinking(!deepOn) }
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                ) {
+                    Text(
+                        if (deepOn) "深度思考：开" else "深度思考：关",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = if (deepOn) ColorWhite else AppColors.PrimaryDark,
+                        maxLines = 1,
+                    )
+                }
                 QUICK_QUESTIONS.forEach { q ->
                     Box(
                         modifier = Modifier

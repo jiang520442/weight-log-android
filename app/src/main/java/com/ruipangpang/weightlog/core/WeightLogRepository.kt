@@ -375,6 +375,7 @@ class WeightLogRepository(context: Context) {
             dailyLimit = config.aiDailyLimit,
             usedToday = usage.usedToday(),
             uploadPolicy = config.aiUploadPolicy,
+            deepThinking = config.aiDeepThinking,
             keyFile = keyFile.absolutePath,
         )
     }
@@ -387,6 +388,7 @@ class WeightLogRepository(context: Context) {
         enabled: Boolean? = null,
         dailyLimit: Int? = null,
         uploadPolicy: String? = null,
+        deepThinking: Boolean? = null,
     ): AiStatus {
         val cleanBase = baseUrl?.let { normalizeAiBaseUrl(it) }
         if (!cleanBase.isNullOrBlank()) config.aiBaseUrl = cleanBase
@@ -400,6 +402,7 @@ class WeightLogRepository(context: Context) {
         if (uploadPolicy != null && uploadPolicy in setOf("ask", "always", "never")) {
             config.aiUploadPolicy = uploadPolicy
         }
+        if (deepThinking != null) config.aiDeepThinking = deepThinking
 
         if (!key.isNullOrBlank()) {
             try {
@@ -636,7 +639,7 @@ class WeightLogRepository(context: Context) {
         return try {
             val c = client()
             usage.ensureAvailable()
-            val text = c.advice(facts, localRulesArray)
+            val text = c.advice(facts, localRulesArray, deepThinking = config.aiDeepThinking)
             usage.charge()
 
             val (allowed, reason) = AiGuard.guardAdvice(text)
@@ -686,7 +689,7 @@ class WeightLogRepository(context: Context) {
         return try {
             val c = client()
             usage.ensureAvailable()
-            val text = c.advice(summary.facts, rulesArray)
+            val text = c.advice(summary.facts, rulesArray, deepThinking = config.aiDeepThinking)
             usage.charge()
 
             val (allowed, reason) = AiGuard.guardAdvice(text)
@@ -792,10 +795,12 @@ class WeightLogRepository(context: Context) {
             }
             messages.put(JSONObject().put("role", "user").put("content", question))
 
+            val deepThinking = config.aiDeepThinking
             val text = c.chat(
                 messages,
-                maxTokens = 600,
-                disableThinking = config.aiBaseUrl.contains("deepseek", ignoreCase = true),
+                maxTokens = if (deepThinking) 2500 else 600,
+                disableThinking = !deepThinking,
+                deepThinking = deepThinking,
             ).trim().ifEmpty { throw AiError("模型返回了空内容") }
             usage.charge()
             val (allowed, reason) = AiGuard.guardAdvice(text)

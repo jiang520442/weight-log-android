@@ -254,12 +254,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         enabled: Boolean,
         dailyLimit: Int,
         uploadPolicy: String,
+        deepThinking: Boolean,
     ) {
         aiDialog = false
         val r = repo ?: return
         viewModelScope.launch {
             val saved = withContext(Dispatchers.IO) {
-                runCatching { r.aiSaveSettings(baseUrl, model, key, enabled, dailyLimit, uploadPolicy) }.getOrNull()
+                runCatching { r.aiSaveSettings(baseUrl, model, key, enabled, dailyLimit, uploadPolicy, deepThinking) }.getOrNull()
             }
             if (saved == null) {
                 setStatus("保存失败")
@@ -267,6 +268,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
             aiInfo = saved
             setStatus(saved.message.ifBlank { "已保存" })
+        }
+    }
+
+    /** 在 AI 设置或小窗快捷开关里切换深度思考，立即持久化到 config.json。 */
+    fun setDeepThinking(enabled: Boolean) {
+        val r = repo ?: return
+        val current = aiInfo
+        if (current != null) aiInfo = current.copy(deepThinking = enabled)
+        viewModelScope.launch {
+            val saved = withContext(Dispatchers.IO) {
+                runCatching { r.aiSaveSettings(null, null, null, null, null, null, enabled) }.getOrNull()
+            }
+            if (saved != null) {
+                aiInfo = saved
+                setStatus(if (enabled) "已开启深度思考（建议/对话/周报生效）" else "已关闭深度思考")
+            }
         }
     }
 

@@ -32,7 +32,7 @@ class AiClient(
         return if (base.endsWith("/chat/completions")) base else "$base/chat/completions"
     }
 
-    private fun post(urlText: String, payload: JSONObject): JSONObject {
+    private fun post(urlText: String, payload: JSONObject, readTimeoutSeconds: Int = timeoutSeconds): JSONObject {
         val url = try {
             URL(urlText)
         } catch (e: Exception) {
@@ -41,7 +41,7 @@ class AiClient(
         val conn = (url.openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             connectTimeout = timeoutSeconds * 1000
-            readTimeout = timeoutSeconds * 1000
+            readTimeout = readTimeoutSeconds * 1000
             doOutput = true
             setRequestProperty("Content-Type", "application/json")
             setRequestProperty("Authorization", "Bearer $apiKey")
@@ -93,13 +93,14 @@ class AiClient(
         return content.trim()
     }
 
-    /** 构建请求体（纯函数，便于单测核对参数）。disableThinking=true 时显式关闭思考模式。 */
+    /** 构建请求体（纯函数，便于单测核对参数）。disableThinking 与 deepThinking 互斥。 */
     fun buildChatPayload(
         messages: JSONArray,
         jsonMode: Boolean,
         maxTokens: Int,
         temperature: Double,
         disableThinking: Boolean,
+        deepThinking: Boolean = false,
     ): JSONObject {
         val payload = JSONObject()
         payload.put("model", model)
@@ -107,7 +108,10 @@ class AiClient(
         payload.put("temperature", temperature)
         payload.put("max_tokens", maxTokens)
         if (jsonMode) payload.put("response_format", JSONObject().put("type", "json_object"))
-        if (disableThinking) payload.put("thinking", JSONObject().put("type", "disabled"))
+        when {
+            disableThinking -> payload.put("thinking", JSONObject().put("type", "disabled"))
+            deepThinking -> payload.put("thinking", JSONObject().put("type", "enabled"))
+        }
         return payload
     }
 
@@ -120,11 +124,21 @@ class AiClient(
         maxTokens: Int = 800,
         temperature: Double = 0.2,
         disableThinking: Boolean = false,
+        deepThinking: Boolean = false,
     ): String {
-        // 只有显式要求关闭思考，或服务本身明确兼容时才加 thinking 字段，避免部分第三方接口报未知参数
-        val useNoThinking = disableThinking
-        val payload = buildChatPayload(messages, jsonMode, maxTokens, temperature, useNoThinking)
-        val response = post(endpoint(), payload)
+        // thinking 字段是 DeepSeek 扩展参数，其他兼容接口不传以免报未知参数；
+        // 非 DeepSeek 开启深度思考时只放大 token 预算与读取超时，由模型自身默认策略推理。
+        val isDs = isDeepSeekProvider()
+        val payload = buildChatPayload(
+            messages = messages,
+            jsonMode = jsonMode,
+            maxTokens = maxTokens,
+            temperature = temperature,
+            disableThinking = disableThinking && isDs,
+            deepThinking = deepThinking && isDs,
+        )
+        val readTimeout = if (deepThinking) maxOf(timeoutSeconds, 120) else timeoutSeconds
+        val response = post(endpoint(), payload, readTimeout)
         return contentOf(response)
     }
 
@@ -205,7 +219,7 @@ class AiClient(
     }
 
     /** 把本地算好的数字交给模型，让它说人话；不许它自己编数据。 */
-    fun advice(facts: JSONObject, localRules: JSONArray): String {
+    fun advice(facts: JSONObject, localRules: JSONArray, deepThinking: Boolean = false): String {
         val messages = JSONArray()
             .put(
                 JSONObject().put("role", "system").put(
@@ -226,6 +240,11 @@ class AiClient(
                         "\n请给建议。"
                 )
             )
-        return chat(messages, maxTokens = 800, disableThinking = isDeepSeekProvider())
+        return chat(
+            messages,
+            maxTokens = if (deepThinking) 2500 else 800,
+            disableThinking = isDeepSeekProvider() && !deepThinking,
+            deepThinking = deepThinking,
+        )
     }
 }

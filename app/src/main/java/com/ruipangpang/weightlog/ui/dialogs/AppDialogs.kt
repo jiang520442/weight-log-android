@@ -71,6 +71,7 @@ import com.ruipangpang.weightlog.ui.theme.AppColors
 private fun AppDialog(
     onDismiss: () -> Unit,
     maxWidth: Dp = 420.dp,
+    footer: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Dialog(
@@ -93,10 +94,20 @@ private fun AppDialog(
                 color = androidx.compose.ui.graphics.Color(0xFCFFFFFF),
                 border = androidx.compose.foundation.BorderStroke(1.dp, AppColors.HighlightBorder),
             ) {
-                Column(
-                    modifier = Modifier.verticalScroll(rememberScrollState()).padding(20.dp),
-                    content = content,
-                )
+                Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp)) {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .verticalScroll(rememberScrollState()),
+                        content = content,
+                    )
+                    if (footer != null) {
+                        Spacer(Modifier.height(10.dp))
+                        androidx.compose.material3.HorizontalDivider(color = AppColors.Line, thickness = 1.dp)
+                        Spacer(Modifier.height(10.dp))
+                        footer()
+                    }
+                }
             }
         }
     }
@@ -233,7 +244,7 @@ fun AiSettingsDialog(
     testResult: String,
     onTest: () -> Unit,
     onCancel: () -> Unit,
-    onSave: (baseUrl: String, model: String, key: String?, enabled: Boolean, dailyLimit: Int, uploadPolicy: String) -> Unit,
+    onSave: (baseUrl: String, model: String, key: String?, enabled: Boolean, dailyLimit: Int, uploadPolicy: String, deepThinking: Boolean) -> Unit,
 ) {
     var enabled by remember { mutableStateOf(info.enabled) }
     var baseUrl by remember { mutableStateOf(info.baseUrl) }
@@ -241,9 +252,34 @@ fun AiSettingsDialog(
     var key by remember { mutableStateOf("") }
     var limit by remember { mutableStateOf(info.dailyLimit.toString()) }
     var policy by remember { mutableStateOf(info.uploadPolicy) }
+    var deepThinking by remember { mutableStateOf(info.deepThinking) }
     val focus = LocalFocusManager.current
 
-    AppDialog(onDismiss = onCancel, maxWidth = 440.dp) {
+    AppDialog(
+        onDismiss = onCancel,
+        maxWidth = 440.dp,
+        footer = {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                CompactButton("测试连接", onTest, kind = ButtonKind.Ghost, enabled = testResult != "测试中…")
+                Spacer(Modifier.weight(1f))
+                CompactButton("取消", onCancel, kind = ButtonKind.Plain)
+                Spacer(Modifier.width(8.dp))
+                CompactButton("保存", {
+                    focus.clearFocus()
+                    val limitValue = (limit.trim().toIntOrNull() ?: 20).coerceAtLeast(1)
+                    onSave(
+                        baseUrl.trim(),
+                        model.trim(),
+                        key.trim().takeIf { it.isNotEmpty() },
+                        enabled,
+                        limitValue,
+                        policy,
+                        deepThinking,
+                    )
+                })
+            }
+        },
+    ) {
         DialogTitle("模型 API")
         CheckRow("启用（关着就完全不联网）", enabled, { enabled = it })
         Spacer(Modifier.height(6.dp))
@@ -283,28 +319,14 @@ fun AiSettingsDialog(
                 modifier = Modifier.fillMaxWidth(),
             )
         }
+        CheckRow("深度思考（用于 AI 建议、助手对话、周报点评）", deepThinking, { deepThinking = it })
+        HintText(
+            "默认关闭：响应快、省 token。开启后复杂问题推理更充分，但响应更慢；拍照认菜与测试连接始终关闭思考。",
+            modifier = Modifier.padding(bottom = 6.dp),
+        )
         HintText("今天已调用 ${info.usedToday} / ${info.dailyLimit} 次", modifier = Modifier.padding(bottom = 4.dp))
         if (testResult.isNotEmpty()) {
             HintText(testResult, modifier = Modifier.padding(bottom = 4.dp))
-        }
-        Spacer(Modifier.height(10.dp))
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            CompactButton("测试连接", onTest, kind = ButtonKind.Ghost, enabled = testResult != "测试中…")
-            Spacer(Modifier.weight(1f))
-            CompactButton("取消", onCancel, kind = ButtonKind.Plain)
-            Spacer(Modifier.width(8.dp))
-            CompactButton("保存", {
-                focus.clearFocus()
-                val limitValue = (limit.trim().toIntOrNull() ?: 20).coerceAtLeast(1)
-                onSave(
-                    baseUrl.trim(),
-                    model.trim(),
-                    key.trim().takeIf { it.isNotEmpty() },
-                    enabled,
-                    limitValue,
-                    policy,
-                )
-            })
         }
     }
 }

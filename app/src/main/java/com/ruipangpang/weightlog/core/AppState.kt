@@ -101,6 +101,7 @@ data class AiStatus(
     val dailyLimit: Int = 20,
     val usedToday: Int = 0,
     val uploadPolicy: String = "ask",
+    val deepThinking: Boolean = false,
     val keyFile: String = "",
     val ok: Boolean = true,
     val message: String = "",

@@ -29,6 +29,7 @@ data class AppConfig(
     var aiTimeout: Int = 30,
     var aiDailyLimit: Int = 20,
     var aiUploadPolicy: String = "ask", // ask=每次问 / always=总是允许 / never=从不
+    var aiDeepThinking: Boolean = false, // 默认关思考；开启后只作用于 AI 建议/助手对话/周报点评
 ) {
     companion object {
         fun load(file: File): AppConfig {
@@ -77,6 +78,7 @@ data class AppConfig(
             cfg.aiTimeout = integer("模型API", "超时秒数", cfg.aiTimeout)
             cfg.aiDailyLimit = integer("模型API", "每日调用上限", cfg.aiDailyLimit)
             cfg.aiUploadPolicy = text("模型API", "上传图片前", cfg.aiUploadPolicy)
+            cfg.aiDeepThinking = raw.bool("模型API", "深度思考", cfg.aiDeepThinking)
 
             return cfg
         }
@@ -116,6 +118,7 @@ fun saveAiSection(file: File, cfg: AppConfig) {
         section.put("超时秒数", cfg.aiTimeout)
         section.put("每日调用上限", cfg.aiDailyLimit)
         section.put("上传图片前", cfg.aiUploadPolicy)
+        section.put("深度思考", cfg.aiDeepThinking)
         raw.put("模型API", section)
 
         file.parentFile?.mkdirs()

@@ -173,6 +173,21 @@ class StorageConfigTest {
         assertEquals("deepseek-chat", cfg.aiModel)
         assertEquals(50, cfg.aiDailyLimit)
         assertEquals("ask", cfg.aiUploadPolicy)
+        assertFalse("未配置深度思考时默认关闭", cfg.aiDeepThinking)
+    }
+
+    @Test
+    fun deepThinkingTogglePersistsAndParsesChineseBool() {
+        val dir = tempDir()
+        val file = File(dir, "config.json")
+        file.writeText("""{"模型API": {"深度思考": "开"}}""")
+        assertTrue(AppConfig.load(file).aiDeepThinking)
+
+        val cfg = AppConfig().apply { aiDeepThinking = false }
+        saveAiSection(file, cfg)
+        val reloaded = AppConfig.load(file)
+        assertFalse(reloaded.aiDeepThinking)
+        assertEquals(false, JSONObject(file.readText()).getJSONObject("模型API").getBoolean("深度思考"))
     }
 
     @Test

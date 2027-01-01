@@ -125,5 +125,7 @@ class DishJsonParserTest {
         assertEquals("json_object", withOff.getJSONObject("response_format").getString("type"))
         val normal = client.buildChatPayload(msgs, jsonMode = true, maxTokens = 1200, temperature = 0.1, disableThinking = false)
         assertTrue(!normal.has("thinking"))
+        val deep = client.buildChatPayload(msgs, jsonMode = false, maxTokens = 2500, temperature = 0.2, disableThinking = false, deepThinking = true)
+        assertEquals("enabled", deep.getJSONObject("thinking").getString("type"))
     }
 }
