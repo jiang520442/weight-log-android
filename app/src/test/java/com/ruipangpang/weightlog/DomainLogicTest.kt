@@ -455,4 +455,19 @@ class DomainLogicTest {
             .joinToString("\n") { AssistantBrain.reply(it, snapshot) }
         assertTrue(AiGuard.guardAdvice(allAnswers).first)
     }
+
+    @Test
+    fun normalizeAiBaseUrlConvertsChineseImePunctuation() {
+        assertEquals(
+            "http://127.0.0.1:8765",
+            com.ruipangpang.weightlog.domain.normalizeAiBaseUrl("http：、、127。0。0。1：8765"),
+        )
+        assertEquals("https://api.deepseek.com", com.ruipangpang.weightlog.domain.normalizeAiBaseUrl(" https：//api．deepseek．com/ "))
+    }
+
+    @Test
+    fun normalizeAiModelStripsPinyinApostropheAndFullwidthDash() {
+        assertEquals("mock-vivo-model", com.ruipangpang.weightlog.domain.normalizeAiModel("mock－vivo－mo'de'l"))
+        assertEquals("deepseek-chat", com.ruipangpang.weightlog.domain.normalizeAiModel(" deepseek-chat "))
+    }
 }

@@ -30,6 +30,8 @@ import com.ruipangpang.weightlog.domain.exerciseLabel
 import com.ruipangpang.weightlog.domain.isTruthyWeight
 import com.ruipangpang.weightlog.domain.mealTypeForNow
 import com.ruipangpang.weightlog.domain.parseDateOrNull
+import com.ruipangpang.weightlog.domain.normalizeAiBaseUrl
+import com.ruipangpang.weightlog.domain.normalizeAiModel
 import com.ruipangpang.weightlog.domain.pyFixed
 import com.ruipangpang.weightlog.domain.pyRound0
 import com.ruipangpang.weightlog.domain.weekStartOf
@@ -386,8 +388,10 @@ class WeightLogRepository(context: Context) {
         dailyLimit: Int? = null,
         uploadPolicy: String? = null,
     ): AiStatus {
-        if (!baseUrl.isNullOrBlank()) config.aiBaseUrl = baseUrl.trim()
-        if (!model.isNullOrBlank()) config.aiModel = model.trim()
+        val cleanBase = baseUrl?.let { normalizeAiBaseUrl(it) }
+        if (!cleanBase.isNullOrBlank()) config.aiBaseUrl = cleanBase
+        val cleanModel = model?.let { normalizeAiModel(it) }
+        if (!cleanModel.isNullOrBlank()) config.aiModel = cleanModel
         if (enabled != null) config.aiEnabled = enabled
         if (dailyLimit != null && dailyLimit != 0) {
             config.aiDailyLimit = dailyLimit

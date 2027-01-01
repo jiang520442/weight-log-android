@@ -143,7 +143,7 @@ fun HomeScreen(vm: MainViewModel, app: AppState) {
                                 .fillMaxWidth()
                                 .widthIn(max = 720.dp)
                                 .verticalScroll(rememberScrollState())
-                                .padding(start = 14.dp, end = 14.dp, top = 2.dp, bottom = 108.dp),
+                                .padding(start = 14.dp, end = 14.dp, top = 2.dp, bottom = 122.dp),
                             verticalArrangement = Arrangement.spacedBy(14.dp),
                         ) {
                             when (tab) {
@@ -157,61 +157,62 @@ fun HomeScreen(vm: MainViewModel, app: AppState) {
                 }
             }
 
-            // 底部灵动毛玻璃导航
+            // 底部灵动毛玻璃导航（输入法可见时隐藏，避免与浮动候选条层叠遮挡）
             GlassBottomBar(
-                items = listOf(
-                    NavItem("首页", R.drawable.ic_home, app.weight?.takeIf { it != 0.0 }?.let { "${fmt(it, 1)} kg" } ?: "未称重"),
-                    NavItem(
-                        "饮食", R.drawable.ic_food,
-                        if (app.summary.intake > 0) "${fmt(app.summary.intake)} kcal" else "${app.meals.size} 餐",
+                    items = listOf(
+                        NavItem("首页", R.drawable.ic_home, app.weight?.takeIf { it != 0.0 }?.let { "${fmt(it, 1)} kg" } ?: "未称重"),
+                        NavItem(
+                            "饮食", R.drawable.ic_food,
+                            if (app.summary.intake > 0) "${fmt(app.summary.intake)} kcal" else "${app.meals.size} 餐",
+                        ),
+                        NavItem(
+                            "训练", R.drawable.ic_dumbbell,
+                            if (app.exercises.isNotEmpty()) "${app.exercises.size} 项记录" else "本周 ${app.trainingHistory.weekCount} 练",
+                        ),
+                        NavItem(
+                            "我的", R.drawable.ic_person,
+                            if (vm.aiInfo?.enabled == true) "AI 已启用" else "AI 未启用",
+                            hasAlert = vm.aiInfo?.enabled == true,
+                        ),
                     ),
-                    NavItem(
-                        "训练", R.drawable.ic_dumbbell,
-                        if (app.exercises.isNotEmpty()) "${app.exercises.size} 项记录" else "本周 ${app.trainingHistory.weekCount} 练",
-                    ),
-                    NavItem(
-                        "我的", R.drawable.ic_person,
-                        if (vm.aiInfo?.enabled == true) "AI 已启用" else "AI 未启用",
-                        hasAlert = vm.aiInfo?.enabled == true,
-                    ),
-                ),
-                selectedIndex = selectedTab,
-                onSelect = { selectedTab = it },
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .navigationBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-            )
+                    selectedIndex = selectedTab,
+                    onSelect = { selectedTab = it },
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .padding(horizontal = 16.dp, vertical = 14.dp)
+                        .widthIn(max = 560.dp),
+                )
 
-            // 轻提示浮条：悬浮在导航上方，不挤占页面布局
+            // 轻提示：顶部深色不透明胶囊，不穿透下方文字，也不挡住刚新增的列表项
             Box(
                 modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .navigationBarsPadding()
-                    .padding(bottom = 98.dp)
-                    .padding(horizontal = 24.dp),
+                    .align(Alignment.TopCenter)
+                    .statusBarsPadding()
+                    .padding(top = 140.dp)
+                    .padding(horizontal = 28.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                androidx.compose.animation.AnimatedVisibility(
+                AnimatedVisibility(
                     visible = vm.statusText.isNotEmpty(),
-                    enter = fadeIn() + slideInVertically { it / 2 },
-                    exit = fadeOut() + slideOutVertically { it / 2 },
+                    enter = fadeIn() + slideInVertically { -it / 2 },
+                    exit = fadeOut() + slideOutVertically { -it / 2 },
                 ) {
                     Row(
                         modifier = Modifier
+                            .widthIn(max = 330.dp)
                             .clip(RoundedCornerShape(50))
-                            .background(AppColors.GlassStrong)
-                            .border(1.dp, AppColors.HighlightBorder, RoundedCornerShape(50))
-                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                            .background(Color(0xF2262A33))
+                            .padding(horizontal = 14.dp, vertical = 9.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Box(Modifier.size(6.dp).clip(CircleShape).background(AppColors.Primary))
+                        Box(Modifier.size(6.dp).clip(CircleShape).background(AppColors.GoldSoft))
                         Spacer(Modifier.width(8.dp))
                         Text(
                             text = vm.statusText,
-                            fontSize = 12.sp,
-                            color = AppColors.TextSoft,
-                            maxLines = 1,
+                            fontSize = 12.5.sp,
+                            color = Color.White,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
@@ -351,8 +352,8 @@ private fun MetricTile(label: String, value: String, unit: String, modifier: Mod
                 maxLines = 1,
             )
             if (value != "—" && unit.isNotEmpty()) {
-                Spacer(Modifier.width(2.dp))
-                Text(unit, fontSize = 10.sp, color = AppColors.TextMuted, modifier = Modifier.padding(bottom = 2.dp))
+                Spacer(Modifier.width(4.dp))
+                Text(unit, fontSize = 10.5.sp, color = AppColors.TextMuted, modifier = Modifier.padding(bottom = 2.dp))
             }
         }
     }
@@ -453,6 +454,23 @@ private fun OverviewTab(vm: MainViewModel, app: AppState, onSwitchTab: (Int) -> 
             InfoPill("距起点", s.deltaStart?.let { "${signed(it)} kg" } ?: "—", Modifier.weight(1f))
             InfoPill("距目标", s.toTarget?.let { "还差 ${fmt(it, 1)} kg" } ?: "未设目标", Modifier.weight(1.2f))
         }
+        val durations = buildList {
+            if (s.strengthMinutes > 0) add("力量 ${fmt(s.strengthMinutes)} 分")
+            if (s.cardioMinutes > 0) add("有氧 ${fmt(s.cardioMinutes)} 分")
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 6.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(Color(0xCCFFF7F0))
+                .padding(horizontal = 10.dp, vertical = 7.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text("其中运动：${if (s.exerciseKcal > 0) "${fmt(s.exerciseKcal)} kcal" else "—"}", fontSize = 11.5.sp, color = AppColors.TextSub)
+            Text("运动时长：${if (durations.isEmpty()) "—" else durations.joinToString(" · ")}", fontSize = 11.5.sp, color = AppColors.TextSub)
+        }
+        HintText("热量是估算值，不是实测。", Modifier.padding(top = 6.dp))
     }
 
     // 快捷入口
@@ -950,7 +968,8 @@ private fun TrainingTab(vm: MainViewModel, app: AppState) {
                     ) {
                         StatusBadge(row.part, background = AppColors.PrimaryLight)
                         Spacer(Modifier.width(10.dp))
-                        Text(row.label, fontSize = 14.sp, color = AppColors.Text, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        val detailLabel = row.label.removePrefix("${row.part} ")
+                        Text(detailLabel, fontSize = 14.sp, color = AppColors.Text, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
                         CompactButton("删除", { vm.deleteExercise(index) }, kind = ButtonKind.Plain)
                     }
                 }

@@ -25,7 +25,10 @@ class AiClient(
     private val timeoutSeconds: Int,
 ) {
     private fun endpoint(): String {
-        val base = baseUrl.trimEnd('/')
+        val normalized = baseUrl.trim()
+            .replace('：', ':').replace('／', '/').replace('、', '/')
+            .replace('．', '.').replace('。', '.').replace(" ", "")
+        val base = normalized.trimEnd('/')
         return if (base.endsWith("/chat/completions")) base else "$base/chat/completions"
     }
 

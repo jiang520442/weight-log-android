@@ -136,7 +136,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (text.isNotEmpty()) {
             val seq = ++statusSeq
             statusJob = viewModelScope.launch {
-                delay(4000)
+                delay(2800)
                 if (seq == statusSeq) statusText = ""
             }
         }

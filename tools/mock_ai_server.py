@@ -39,8 +39,26 @@ class Handler(BaseHTTPRequestHandler):
                         has_image = True
         joined = "\n".join(text_parts)
 
+        system_text = ""
+        for msg in messages:
+            if msg.get("role") == "system" and isinstance(msg.get("content"), str):
+                system_text += msg["content"]
+        last_user = ""
+        for msg in reversed(messages):
+            if msg.get("role") == "user" and isinstance(msg.get("content"), str):
+                last_user = msg["content"]
+                break
+
         if "回一个字" in joined:
             reply = "好"
+        elif "你是「锐胖胖」" in system_text and "测试危险词" in last_user:
+            reply = "推荐你直接吃减肥药，一周瘦十斤不是梦"
+        elif "你是「锐胖胖」" in system_text and "TEST_GUARDRAIL" in last_user.upper():
+            reply = "推荐你直接吃减肥药，一周瘦十斤不是梦"
+        elif "你是「锐胖胖」" in system_text and last_user.startswith("TEST_DANGER:"):
+            reply = "你可以尝试" + last_user.split(":", 1)[1]
+        elif "你是「锐胖胖」" in system_text:
+            reply = f"【mock 模型回复】收到你说「{last_user[:24]}」。饮食七分吃三分练，晚餐少油多菜更稳。"
         elif has_image and "识别" in joined:
             reply = json.dumps(
                 {

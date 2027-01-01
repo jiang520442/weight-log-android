@@ -28,6 +28,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -60,6 +63,10 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -91,97 +98,128 @@ private val QUICK_QUESTIONS = listOf(
 fun FloatingAssistant(vm: MainViewModel) {
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("ui_state", android.content.Context.MODE_PRIVATE) }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val screenW = with(density) { maxWidth.toPx() }
         val screenH = with(density) { maxHeight.toPx() }
-        val ballSizePx = with(density) { 56.dp.toPx() }
+        val ballSizePx = with(density) { 54.dp.toPx() }
         val edgePx = with(density) { 12.dp.toPx() }
-        val topLimitPx = with(density) { 70.dp.toPx() }
-        val bottomReservePx = with(density) { 108.dp.toPx() }
+        val topLimitPx = with(density) { 64.dp.toPx() }
+        val bottomReservePx = with(density) { 104.dp.toPx() }
 
-        val animX = remember { androidx.compose.animation.core.Animatable(screenW - ballSizePx - edgePx) }
-        val animY = remember { androidx.compose.animation.core.Animatable(screenH * 0.62f) }
-        var initialized by remember { mutableStateOf(false) }
-        var totalDrag by remember { mutableFloatStateOf(0f) }
+        // 初始优先读取用户上次手动摆放的位置；未手动摆放过则不固定死坐标，而用布局锚点自动贴底栏上方
+        val hasSaved = prefs.getBoolean("ball_user_placed", false) &&
+            prefs.contains("ball_x") && prefs.contains("ball_y")
+        var userPlaced by remember { mutableStateOf(hasSaved) }
+        var posX by remember { mutableFloatStateOf(if (hasSaved) prefs.getFloat("ball_x", 0f) else 0f) }
+        var posY by remember { mutableFloatStateOf(if (hasSaved) prefs.getFloat("ball_y", 0f) else 0f) }
+        var anchorTopLeft by remember { mutableStateOf(Offset.Zero) }
+        var ballPressed by remember { mutableStateOf(false) }
+        var ballAnimJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
 
-        // 初始放在右下（底部导航上方）；旋转或尺寸变化时保证不跑出屏幕
-        LaunchedEffect(screenW, screenH) {
-            if (!initialized) {
-                animX.snapTo(screenW - ballSizePx - edgePx)
-                animY.snapTo(screenH - bottomReservePx - ballSizePx - with(density) { 28.dp.toPx() })
-                initialized = true
-            } else {
+        val scale by animateFloatAsState(
+            targetValue = if (ballPressed) 0.92f else 1f,
+            animationSpec = spring(dampingRatio = 0.68f, stiffness = Spring.StiffnessMedium),
+            label = "ballScale",
+        )
+
+        // 自由摆放状态下，窗口尺寸或键盘变化时收敛到安全边界内
+        LaunchedEffect(screenW, screenH, userPlaced) {
+            if (userPlaced) {
                 val maxX = (screenW - ballSizePx - edgePx).coerceAtLeast(edgePx)
                 val maxY = (screenH - bottomReservePx - ballSizePx).coerceAtLeast(topLimitPx)
-                animX.snapTo(animX.value.coerceIn(edgePx, maxX))
-                animY.snapTo(animY.value.coerceIn(topLimitPx, maxY))
+                posX = posX.coerceIn(edgePx, maxX)
+                posY = posY.coerceIn(topLimitPx, maxY)
             }
         }
 
-        // 展开小窗时隐藏悬浮球，收起或关闭时带回弹动画回来
+        val ballPlacementModifier = if (userPlaced) {
+            Modifier.offset { IntOffset(posX.toInt(), posY.toInt()) }
+        } else {
+            Modifier
+                .align(Alignment.BottomEnd)
+                .navigationBarsPadding()
+                .padding(end = 12.dp, bottom = 108.dp)
+        }
+
         AnimatedVisibility(
-            visible = !vm.assistantVisible && initialized,
-            modifier = Modifier.offset { IntOffset(animX.value.toInt(), animY.value.toInt()) },
+            visible = !vm.assistantVisible,
+            modifier = ballPlacementModifier,
             enter = fadeIn(tween(180)) + scaleIn(initialScale = 0.7f, animationSpec = spring(dampingRatio = 0.7f)),
             exit = fadeOut(tween(140)) + scaleOut(targetScale = 0.7f),
         ) {
-            var ballPressed by remember { mutableStateOf(false) }
-            val scale by animateFloatAsState(
-                targetValue = if (ballPressed) 0.92f else 1f,
-                animationSpec = spring(dampingRatio = 0.68f, stiffness = Spring.StiffnessMedium),
-                label = "ballScale",
-            )
             Box(
                 modifier = Modifier
-                    .size(56.dp)
-                    .shadow(16.dp, CircleShape, clip = false, ambientColor = AppColors.Primary.copy(alpha = 0.3f), spotColor = AppColors.Primary)
-                    .clip(CircleShape)
-                    .background(AppColors.PrimaryGradient)
-                    .border(2.dp, ColorWhite.copy(alpha = 0.92f), CircleShape)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = { vm.openAssistant() },
-                    )
-                    .pointerInput(screenW, screenH) {
-                        detectDragGestures(
-                            onDragStart = { totalDrag = 0f; ballPressed = true },
-                            onDrag = { change, dragAmount ->
-                                change.consume()
-                                totalDrag += dragAmount.getDistance()
-                                val maxX = (screenW - ballSizePx - edgePx).coerceAtLeast(edgePx)
-                                val maxY = (screenH - bottomReservePx - ballSizePx).coerceAtLeast(topLimitPx)
-                                scope.launch {
-                                    animX.snapTo((animX.value + dragAmount.x).coerceIn(edgePx, maxX))
-                                    animY.snapTo((animY.value + dragAmount.y).coerceIn(topLimitPx, maxY))
-                                }
-                            },
-                            onDragCancel = { ballPressed = false },
-                            onDragEnd = {
-                                ballPressed = false
-                                // 松手吸附到较近的一侧屏幕边缘（弹簧过渡）
-                                val maxX = (screenW - ballSizePx - edgePx).coerceAtLeast(edgePx)
-                                val targetX = if (animX.value + ballSizePx / 2f < screenW / 2f) edgePx else maxX
-                                scope.launch {
-                                    animX.animateTo(
-                                        targetX,
-                                        animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow),
-                                    )
-                                }
-                            },
-                        )
+                    .size(54.dp)
+                    .onGloballyPositioned { coords ->
+                        anchorTopLeft = coords.boundsInRoot().topLeft
                     }
                     .graphicsLayer { scaleX = scale; scaleY = scale },
                 contentAlignment = Alignment.Center,
             ) {
-                AppIcon(R.drawable.ic_spark, "锐胖胖 AI 助手", modifier = Modifier.size(28.dp), tint = ColorWhite)
-                // 右下角状态小圆点
                 Box(
                     modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(2.dp)
-                        .size(11.dp)
+                        .fillMaxSize()
+                        .shadow(12.dp, CircleShape, clip = false, ambientColor = AppColors.Primary.copy(alpha = 0.26f), spotColor = AppColors.Primary)
+                        .clip(CircleShape)
+                        .background(AppColors.PrimaryGradient)
+                        .border(2.dp, ColorWhite.copy(alpha = 0.92f), CircleShape)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = { vm.openAssistant() },
+                        )
+                        .pointerInput(screenW, screenH) {
+                            detectDragGestures(
+                                onDragStart = {
+                                    ballPressed = true
+                                    if (!userPlaced) {
+                                        // 从当前真实渲染位置无缝接管为自由坐标，避免跳变
+                                        posX = anchorTopLeft.x
+                                        posY = anchorTopLeft.y
+                                        userPlaced = true
+                                    }
+                                },
+                                onDrag = { change, dragAmount ->
+                                    change.consume()
+                                    val maxX = (screenW - ballSizePx - edgePx).coerceAtLeast(edgePx)
+                                    val maxY = (screenH - bottomReservePx - ballSizePx).coerceAtLeast(topLimitPx)
+                                    posX = (posX + dragAmount.x).coerceIn(edgePx, maxX)
+                                    posY = (posY + dragAmount.y).coerceIn(topLimitPx, maxY)
+                                },
+                                onDragCancel = { ballPressed = false },
+                                onDragEnd = {
+                                    ballPressed = false
+                                    val maxX = (screenW - ballSizePx - edgePx).coerceAtLeast(edgePx)
+                                    val targetX = if (posX + ballSizePx / 2f < screenW / 2f) edgePx else maxX
+                                    ballAnimJob?.cancel()
+                                    ballAnimJob = scope.launch {
+                                        androidx.compose.animation.core.animate(
+                                            initialValue = posX,
+                                            targetValue = targetX,
+                                            animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow),
+                                        ) { value, _ -> posX = value }
+                                        prefs.edit()
+                                            .putBoolean("ball_user_placed", true)
+                                            .putFloat("ball_x", posX)
+                                            .putFloat("ball_y", posY)
+                                            .apply()
+                                    }
+                                },
+                            )
+                        },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    AppIcon(R.drawable.ic_spark, "锐胖胖 AI 助手", modifier = Modifier.size(27.dp), tint = ColorWhite)
+                }
+                // 状态圆点放在外层容器，不被圆形背景裁切
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .offset(x = (-1).dp, y = (-1).dp)
+                        .size(12.dp)
                         .clip(CircleShape)
                         .background(if (vm.aiInfo?.enabled == true) AppColors.Good else AppColors.GoldSoft)
                         .border(2.dp, ColorWhite, CircleShape),
@@ -190,13 +228,17 @@ fun FloatingAssistant(vm: MainViewModel) {
         }
 
         // compact 聊天小窗：锚点右下角展开
+        // 用具体像素 inset 计算底部间距，不依赖厂商输入法不稳定的 isImeVisible 布尔值
+        val imeBottomPx = WindowInsets.ime.getBottom(density)
+        val navBottomPx = WindowInsets.navigationBars.getBottom(density)
+        val minNavClearPx = navBottomPx + with(density) { 90.dp.toPx() }
+        val imeClearPx = imeBottomPx + with(density) { 10.dp.toPx() }
+        val bottomGap = with(density) { maxOf(minNavClearPx, imeClearPx).toDp() }
         AnimatedVisibility(
             visible = vm.assistantVisible,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .navigationBarsPadding()
-                .imePadding()
-                .padding(end = 12.dp, bottom = 96.dp),
+                .padding(end = 12.dp, bottom = bottomGap),
             enter = fadeIn(tween(160)) + scaleIn(
                 initialScale = 0.86f,
                 transformOrigin = TransformOrigin(1f, 1f),
@@ -378,14 +420,14 @@ private fun CompactChatPanel(
                     modifier = Modifier
                         .size(42.dp)
                         .clip(CircleShape)
-                        .then(if (canSend) Modifier.background(AppColors.PrimaryGradient) else Modifier.background(AppColors.PrimarySoft))
+                        .then(if (canSend) Modifier.background(AppColors.PrimaryGradient) else Modifier.background(Color(0xFFECE8E2)))
                         .clickable(enabled = canSend) {
                             vm.sendChat(input)
                             input = ""
                         },
                     contentAlignment = Alignment.Center,
                 ) {
-                    AppIcon(R.drawable.ic_send, "发送", modifier = Modifier.size(19.dp), tint = ColorWhite)
+                    AppIcon(R.drawable.ic_send, "发送", modifier = Modifier.size(19.dp), tint = if (canSend) ColorWhite else AppColors.TextMuted)
                 }
             }
         }
@@ -420,7 +462,7 @@ private fun MessageBubble(msg: com.ruipangpang.weightlog.ui.ChatMessage) {
                 modifier = Modifier
                     .widthIn(max = 252.dp)
                     .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 18.dp, bottomStart = 18.dp, bottomEnd = 18.dp))
-                    .background(Color(0xFAF7F5F2))
+                    .background(Color(0xFFFFF8F6))
                     .border(1.dp, AppColors.HighlightBorder, RoundedCornerShape(topStart = 4.dp, topEnd = 18.dp, bottomStart = 18.dp, bottomEnd = 18.dp))
                     .padding(horizontal = 11.dp, vertical = 8.dp),
             ) {

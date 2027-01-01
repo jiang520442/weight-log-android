@@ -92,3 +92,29 @@ fun shortDate(iso: String): String {
     val date = parseDateOrNull(iso) ?: return iso
     return "${date.monthValue}/${date.dayOfMonth}"
 }
+
+/** 手机中文输入法常把 URL 的 : / . 自动转成 ：／、。，保存接口地址时统一归一化。 */
+fun normalizeAiBaseUrl(raw: String): String {
+    return raw.trim()
+        .replace('：', ':')
+        .replace('／', '/')
+        .replace('、', '/')
+        .replace('∖', '/')
+        .replace("\\", "/")
+        .replace('．', '.')
+        .replace('。', '.')
+        .replace(" ", "")
+        .trimEnd('/')
+}
+
+/** 手机拼音输入法在模型名里可能插入分词符 ' 或全角连字符（如 deepseek－chat / mo'de'l），保存前清理。 */
+fun normalizeAiModel(raw: String): String {
+    return raw.trim()
+        .replace('－', '-')
+        .replace('—', '-')
+        .replace('–', '-')
+        .replace('‐', '-')
+        .replace("'", "")
+        .replace("’", "")
+        .replace(" ", "")
+}

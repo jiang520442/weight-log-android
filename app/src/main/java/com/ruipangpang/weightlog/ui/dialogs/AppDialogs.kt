@@ -248,10 +248,10 @@ fun AiSettingsDialog(
         CheckRow("启用（关着就完全不联网）", enabled, { enabled = it })
         Spacer(Modifier.height(6.dp))
         LabeledField("接口地址") {
-            CompactField(baseUrl, { baseUrl = it }, Modifier.fillMaxWidth(), placeholder = "https://api.deepseek.com")
+            CompactField(baseUrl, { baseUrl = it }, Modifier.fillMaxWidth(), placeholder = "https://api.deepseek.com", keyboardType = KeyboardType.Uri)
         }
         LabeledField("模型名") {
-            CompactField(model, { model = it }, Modifier.fillMaxWidth(), placeholder = "deepseek-flash")
+            CompactField(model, { model = it }, Modifier.fillMaxWidth(), placeholder = "deepseek-flash", keyboardType = KeyboardType.Ascii)
         }
         LabeledField("密钥") {
             CompactField(
@@ -391,11 +391,18 @@ fun DishResultDialog(
                 )
                 Column(Modifier.weight(1f).padding(start = 2.dp)) {
                     Text(
-                        text = if (dish.portion.isNotBlank()) "${dish.name}（${dish.portion}）" else dish.name,
+                        text = dish.name,
                         fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
                         color = AppColors.Text,
+                        maxLines = 2,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                     )
-                    Text("${dish.kcal} kcal", fontSize = 12.sp, color = AppColors.Muted)
+                    Text(
+                        text = if (dish.portion.isNotBlank()) "${dish.kcal} kcal · ${dish.portion}" else "${dish.kcal} kcal",
+                        fontSize = 12.sp,
+                        color = AppColors.TextSub,
+                    )
                 }
                 Spacer(Modifier.width(8.dp))
                 CompactSelect(
