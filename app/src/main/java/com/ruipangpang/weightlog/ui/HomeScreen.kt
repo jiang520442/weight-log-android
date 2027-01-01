@@ -32,6 +32,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -130,20 +134,31 @@ fun HomeScreen(vm: MainViewModel, app: AppState) {
         ).show()
     }
 
+    // 以真实键盘像素高度判断（全键盘通常 240dp 以上，迷你候选条只有几十 dp），避开厂商 isImeVisible 布尔值失真
+    val density = LocalDensity.current
+    val imeBottomPx = WindowInsets.ime.getBottom(density)
+    val isFullKeyboardOpen = imeBottomPx > with(density) { 160.dp.toPx() }
+
     PageBackdrop {
         Box(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize().statusBarsPadding()) {
                 TopHeader(vm = vm, app = app)
                 DateStrip(vm = vm, dateIso = app.date, onPickDate = onPickDate)
 
-                Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.TopCenter) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .imePadding(),
+                    contentAlignment = Alignment.TopCenter,
+                ) {
                     Crossfade(targetState = selectedTab, animationSpec = androidx.compose.animation.core.tween(220), label = "tabSwitch") { tab ->
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .widthIn(max = 720.dp)
                                 .verticalScroll(rememberScrollState())
-                                .padding(start = 14.dp, end = 14.dp, top = 2.dp, bottom = 122.dp),
+                                .padding(start = 14.dp, end = 14.dp, top = 2.dp, bottom = if (isFullKeyboardOpen) 16.dp else 122.dp),
                             verticalArrangement = Arrangement.spacedBy(14.dp),
                         ) {
                             when (tab) {
@@ -157,8 +172,9 @@ fun HomeScreen(vm: MainViewModel, app: AppState) {
                 }
             }
 
-            // 底部灵动毛玻璃导航（输入法可见时隐藏，避免与浮动候选条层叠遮挡）
-            GlassBottomBar(
+            // 底部灵动毛玻璃导航：全键盘弹出时隐藏，避免被顶到键盘上方盖住内容；小候选条时保持显示
+            if (!isFullKeyboardOpen) {
+                GlassBottomBar(
                     items = listOf(
                         NavItem("首页", R.drawable.ic_home, app.weight?.takeIf { it != 0.0 }?.let { "${fmt(it, 1)} kg" } ?: "未称重"),
                         NavItem(
@@ -183,6 +199,7 @@ fun HomeScreen(vm: MainViewModel, app: AppState) {
                         .padding(horizontal = 16.dp, vertical = 14.dp)
                         .widthIn(max = 560.dp),
                 )
+            }
 
             // 轻提示：顶部深色不透明胶囊，不穿透下方文字，也不挡住刚新增的列表项
             Box(

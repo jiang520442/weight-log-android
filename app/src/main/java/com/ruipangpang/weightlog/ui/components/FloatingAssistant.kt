@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -102,6 +103,9 @@ fun FloatingAssistant(vm: MainViewModel) {
     val prefs = remember { context.getSharedPreferences("ui_state", android.content.Context.MODE_PRIVATE) }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
+        val imeBottomPx = WindowInsets.ime.getBottom(density)
+        val navBottomPx = WindowInsets.navigationBars.getBottom(density)
+        val isFullKeyboardOpen = imeBottomPx > with(density) { 160.dp.toPx() }
         val screenW = with(density) { maxWidth.toPx() }
         val screenH = with(density) { maxHeight.toPx() }
         val ballSizePx = with(density) { 54.dp.toPx() }
@@ -145,7 +149,7 @@ fun FloatingAssistant(vm: MainViewModel) {
         }
 
         AnimatedVisibility(
-            visible = !vm.assistantVisible,
+            visible = !vm.assistantVisible && !isFullKeyboardOpen,
             modifier = ballPlacementModifier,
             enter = fadeIn(tween(180)) + scaleIn(initialScale = 0.7f, animationSpec = spring(dampingRatio = 0.7f)),
             exit = fadeOut(tween(140)) + scaleOut(targetScale = 0.7f),
@@ -228,12 +232,24 @@ fun FloatingAssistant(vm: MainViewModel) {
         }
 
         // compact 聊天小窗：锚点右下角展开
-        // 用具体像素 inset 计算底部间距，不依赖厂商输入法不稳定的 isImeVisible 布尔值
-        val imeBottomPx = WindowInsets.ime.getBottom(density)
-        val navBottomPx = WindowInsets.navigationBars.getBottom(density)
-        val minNavClearPx = navBottomPx + with(density) { 90.dp.toPx() }
-        val imeClearPx = imeBottomPx + with(density) { 10.dp.toPx() }
-        val bottomGap = with(density) { maxOf(minNavClearPx, imeClearPx).toDp() }
+        // 边到边窗口下 WindowInsets.ime 为真实键盘高度：全键盘时紧贴键盘上方 8dp；未弹键盘时位于底栏上方
+        val bottomGapTarget = if (isFullKeyboardOpen) {
+            with(density) { (imeBottomPx + 8.dp.toPx()).toDp() }
+        } else {
+            with(density) { (navBottomPx + 100.dp.toPx()).toDp() }
+        }
+        val bottomGap by animateDpAsState(
+            targetValue = bottomGapTarget,
+            animationSpec = tween(180),
+            label = "chatPanelBottomGap",
+        )
+        // 可用高度 = 屏幕顶安全留白(状态栏 40dp + 余量) 到键盘/底栏之间；小屏也不会顶到状态栏
+        val topSafePx = with(density) { 56.dp.toPx() }
+        val bottomGapPx = with(density) { bottomGap.toPx() }
+        val availablePanelPx = (screenH - topSafePx - bottomGapPx).coerceAtLeast(with(density) { 200.dp.toPx() })
+        val desiredPanelPx = (screenH * 0.54f).coerceIn(with(density) { 280.dp.toPx() }, with(density) { 430.dp.toPx() })
+        val panelHeight = with(density) { minOf(availablePanelPx, desiredPanelPx).toDp() }
+
         AnimatedVisibility(
             visible = vm.assistantVisible,
             modifier = Modifier
@@ -250,7 +266,6 @@ fun FloatingAssistant(vm: MainViewModel) {
                 animationSpec = tween(150),
             ),
         ) {
-            val panelHeight = (maxHeight * 0.56f).coerceIn(330.dp, 440.dp)
             CompactChatPanel(
                 vm = vm,
                 panelHeight = panelHeight,
